@@ -49,6 +49,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [notAdminInfo, setNotAdminInfo] = useState('');
   const [cloud, setCloud] = useState<Cloud | null>(null);
   const busy = useRef(false);
+  const probed = useRef(false);
 
   const pending = useLiveQuery(() => db.outbox.where('status').equals('pending').count(), [], 0);
   const conflicts = useLiveQuery(() => db.outbox.where('status').equals('conflict').count(), [], 0);
@@ -118,6 +119,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
       if (code === 'permission-denied') {
         setNotAdmin(true);
+        if (!probed.current && user && 'uid' in user && user.uid) {
+          probed.current = true;
+          void import('./cloudFirebase').then((m) => m.probeAccess(user.uid as string)).then((r) => setNotAdminInfo((x) => `${x} || ${r}`))        .catch(() => undefined);
+        }
         setNotAdminInfo(`${label ?? '?'} · ${user && 'side' in user ? user.side : '?'} · ${user && 'email' in user ? user.email : ''} · uid ${user && 'uid' in user ? user.uid : ''}`);
       }
       else console.warn('cloud listener error', e);

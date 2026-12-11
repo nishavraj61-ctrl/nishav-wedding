@@ -103,3 +103,27 @@ export function firebaseCloud(): Cloud {
     },
   };
 }
+
+/** Diagnostics for the "not an admin" banner: tries a few small reads and says what each one got. Reads only. */
+export async function probeAccess(uid: string): Promise<string> {
+  const db = getFirestore(firebaseApp());
+  const { getDocs, limit } = await import('firebase/firestore');
+  const out: string[] = [`owner=${getOwner() === uid ? 'ok' : getOwner() || 'EMPTY'}`];
+  const check = async (name: string, fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      out.push(`${name}:ok`);
+    } catch (e) {
+      out.push(`${name}:${typeof e === 'object' && e && 'code' in e ? String((e as { code: unknown }).code) : 'err'}`);
+    }
+  };
+  await check('adminDoc', async () => {
+    const s = await getDoc(doc(db, 'admins', uid));
+    if (!s.exists()) throw { code: 'MISSING' };
+    out.push(`side=${String(s.data().side)}`);
+  });
+  await check('expensesByOwner', () => getDocs(query(collection(db, 'expenses'), where('owner', '==', uid), limit(1))));
+  await check('guestsByOwner', () => getDocs(query(collection(db, 'guests'), where('owner', '==', uid), limit(1))));
+  await check('expensesBySide', () => getDocs(query(collection(db, 'expenses'), where('side', '==', 'groom'), limit(1))));
+  return out.join(' · ');
+}

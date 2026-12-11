@@ -175,6 +175,7 @@ export function subscribeAuth(onUser: (u: AdminUser | null) => void, onError: (e
         (u) => {
           if (!u) return onUser(null);
           // the admin's side is stored on their admins/<uid> record; no side there = the groom's side
+          setOwner(u.uid);
           void fetchAdminSide(u.uid).then((side) => {
             setSide(side);
             setOwner(u.uid);
