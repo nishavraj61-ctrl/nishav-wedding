@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { BarChart3, CalendarDays, ClipboardCheck, ShoppingBag, Store, Users, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react';
 import { db } from '../lib/db';
 import { byGroup, summarize } from '../lib/stats';
 import { budgetSummary, preparationProgress } from '../lib/money';
@@ -8,6 +9,18 @@ import type { GoManage } from '../lib/nav';
 import { buildReminders, daysBetween, upcomingEvents } from '../lib/reminders';
 import { toInviteState, toMember, toTeamTask } from '../lib/records';
 import { Card, Header, Stat } from './ui';
+
+const FEATURES: { label: string; icon: LucideIcon; tab: 'guests' | 'team' | 'money' | 'more'; sub?: 'events' | 'vendors' | 'shop' | 'food' | 'attend' | 'reports' }[] = [
+  { label: 'पाहुना', icon: Users, tab: 'guests' },
+  { label: 'खर्च', icon: Wallet, tab: 'money' },
+  { label: 'टिम', icon: UsersRound, tab: 'team' },
+  { label: 'कार्यक्रम', icon: CalendarDays, tab: 'more', sub: 'events' },
+  { label: 'Vendor र Booking', icon: Store, tab: 'more', sub: 'vendors' },
+  { label: 'सपिङ, उपहार र काम', icon: ShoppingBag, tab: 'more', sub: 'shop' },
+  { label: 'खानाको हिसाब', icon: Utensils, tab: 'more', sub: 'food' },
+  { label: 'उपस्थिति (विवाहको दिन)', icon: ClipboardCheck, tab: 'more', sub: 'attend' },
+  { label: 'रिपोर्ट', icon: BarChart3, tab: 'more', sub: 'reports' },
+];
 
 export default function Dashboard({ go }: { go: GoManage }) {
   const { t } = useLang();
@@ -41,6 +54,20 @@ export default function Dashboard({ go }: { go: GoManage }) {
     <>
       <Header title={t('Main Overview')} sub={t('विवाह तयारीको सारांश')} />
       <main className="mx-auto max-w-2xl space-y-4 px-4 pt-4">
+        <section aria-label={t('सबै सुविधा')}>
+          <h2 className="mb-2 text-sm font-semibold text-crimson-700">{t('सबै सुविधा')}</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {FEATURES.map((f) => {
+              const Icon = f.icon;
+              return (
+                <button key={f.label} type="button" onClick={() => go(f.tab, f.sub ?? null)} className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl border border-gold-500/60 bg-white px-1 py-2 text-center shadow-sm transition active:scale-[0.97]">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-crimson-700/10"><Icon className="h-6 w-6 text-crimson-700" aria-hidden="true" /></span>
+                  <span className="text-[12px] font-medium leading-tight text-maroon-900">{t(f.label)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
         <Card title={t('निमन्त्रणा')}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Stat label={t('जम्मा निमन्त्रणा')} value={s.invitations} sub={t('{n} जनासम्म', { n: s.capacity })} />

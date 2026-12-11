@@ -16,15 +16,19 @@ export default function TopBar({ dash, go }: { dash: Dash; go: (d: Dash) => void
           <>
             <button type="button" onClick={() => go('entry')} className="flex min-h-10 items-center gap-1 rounded-full px-2 text-sm" aria-label={t('मुख्य पृष्ठ')}>
               <Home className="h-5 w-5" aria-hidden="true" />
-              <span className="hidden min-[400px]:inline">{t('मुख्य पृष्ठ')}</span>
+              
             </button>
-            <button type="button" onClick={() => go(dash === 'invite' ? 'manage' : 'invite')} className="flex min-h-10 items-center gap-1 whitespace-nowrap rounded-full border border-gold-400/60 px-2.5 text-xs min-[400px]:text-sm">
-              {dash === 'invite' ? <Settings2 className="h-4 w-4" aria-hidden="true" /> : <ScrollText className="h-4 w-4" aria-hidden="true" />}
-              {dash === 'invite' ? t('Wedding Management') : t('Wedding Invitation')}
-            </button>
+            <div role="group" aria-label={t('विभाग छान्नुहोस्')} className="inline-flex overflow-hidden rounded-full border border-gold-400/70 text-xs min-[400px]:text-sm">
+              <button type="button" aria-pressed={dash === 'invite'} onClick={() => go('invite')} className={`flex min-h-10 items-center gap-1 px-2.5 ${dash === 'invite' ? 'bg-gold-400 font-semibold text-maroon-950' : 'text-gold-300'}`}>
+                <ScrollText className="h-4 w-4" aria-hidden="true" />{t('Invitation')}
+              </button>
+              <button type="button" aria-pressed={dash === 'manage'} onClick={() => go('manage')} className={`flex min-h-10 items-center gap-1 px-2.5 ${dash === 'manage' ? 'bg-gold-400 font-semibold text-maroon-950' : 'text-gold-300'}`}>
+                <Settings2 className="h-4 w-4" aria-hidden="true" />{t('Management')}
+              </button>
+            </div>
           </>
         ) : (
-          <span className="px-2 font-semibold">{t('विवाह Tracker')}</span>
+          <span className="px-2 font-semibold">Wedding</span>
         )}
         <LangSwitch className="ml-auto" />
       </div>

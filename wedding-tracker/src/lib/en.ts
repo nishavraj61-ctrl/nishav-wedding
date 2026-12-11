@@ -1,5 +1,10 @@
 /** English text for every interface key (the key is the Nepali text). Checked by i18n.test.ts. */
 export const EN: Record<string, string> = {
+  "निमन्त्रणा र RSVP": "Invitations & RSVP",
+  "पाहुना, खर्च, टिम": "Guests, budget, team",
+  "खोल्नुहोस्": "Open",
+  "सबै सुविधा": "All features",
+  "विभाग छान्नुहोस्": "Choose section",
   "सारांश": "Summary",
   "पाहुना": "Guests",
   "पठाउनुहोस्": "Send",
