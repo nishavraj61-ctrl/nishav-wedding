@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       rules:
-        description: 'Also deploy Firestore + Storage rules (true/false)'
+        description: 'Also deploy Firestore rules (true/false)'
         default: 'false'
 
 jobs:
@@ -38,6 +38,6 @@ jobs:
           printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           ONLY=hosting
-          if [ "${{ github.event.inputs.rules }}" = "true" ]; then ONLY="hosting,firestore:rules,storage"; fi
+          if [ "${{ github.event.inputs.rules }}" = "true" ]; then ONLY="hosting,firestore:rules"; fi
           npx -y firebase-tools@latest deploy --only "$ONLY" --project nishav-wedding --non-interactive
           rm -f "$RUNNER_TEMP/sa.json"
