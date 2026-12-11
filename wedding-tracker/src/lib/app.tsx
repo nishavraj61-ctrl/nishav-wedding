@@ -118,7 +118,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
       if (code === 'permission-denied') {
         setNotAdmin(true);
-        setNotAdminInfo(`${label ?? '?'} · ${user && 'side' in user ? user.side : '?'} · ${user && 'email' in user ? user.email : ''}`);
+        setNotAdminInfo(`${label ?? '?'} · ${user && 'side' in user ? user.side : '?'} · ${user && 'email' in user ? user.email : ''} · uid ${user && 'uid' in user ? user.uid : ''}`);
       }
       else console.warn('cloud listener error', e);
     });

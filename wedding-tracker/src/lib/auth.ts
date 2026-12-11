@@ -3,6 +3,7 @@ import { asSide, setSide, type Side } from '@invite/lib/side';
 
 export interface AdminUser {
   email: string;
+  uid?: string;
   demo: boolean;
   side: Side;
 }
@@ -39,7 +40,7 @@ export function subscribeAuth(cb: (u: AdminUser | null) => void): () => void {
     if (cancelled) return;
     unsub = onAuthStateChanged(getAuth(firebaseApp()), (u) => {
       if (!u) return cb(null);
-      void loadSide(u.uid).then((side) => !cancelled && cb({ email: u.email ?? '', demo: false, side }));
+      void loadSide(u.uid).then((side) => !cancelled && cb({ email: u.email ?? '', uid: u.uid, demo: false, side }));
     });
   });
   return () => {
@@ -59,7 +60,7 @@ export async function signInAdmin(email: string, password: string): Promise<Admi
   }
   const { getAuth, signInWithEmailAndPassword } = await import('firebase/auth');
   const cred = await signInWithEmailAndPassword(getAuth(firebaseApp()), email.trim(), password);
-  return { email: cred.user.email ?? '', demo: false, side: await loadSide(cred.user.uid) };
+  return { email: cred.user.email ?? '', uid: cred.user.uid, demo: false, side: await loadSide(cred.user.uid) };
 }
 
 export async function signOutAdmin(): Promise<void> {
