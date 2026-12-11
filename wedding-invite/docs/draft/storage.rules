@@ -1,0 +1,49 @@
+rules_version = '2';
+// DRAFT (Phase 3). Not deployed.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /photos/{file} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+    // Gallery photos and music of the invitation (Phase: premium invitation).
+    match /media/{file} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+        && request.resource.size < 13 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('audio/.*'));
+      allow delete: if request.auth != null
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+    }
+
+    // Permanent wedding memories uploaded by the couple/admin: photos and videos.
+    match /memories/{file} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+        && ((request.resource.contentType.matches('image/.*') && request.resource.size < 8 * 1024 * 1024)
+            || (request.resource.contentType.matches('video/.*') && request.resource.size < 30 * 1024 * 1024));
+      allow delete: if request.auth != null
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+    }
+
+    // Guest uploads. A guest has no login: the folder name is their secret invitation token, and a real
+    // invitation with that token must exist. Size and type are limited. Reading a file needs the token
+    // (so the uploader's own browser can get its download link) or the admin; delete is admin only.
+    // The public sees an upload only after approval, through its download link.
+    match /guest-uploads/{token}/{file} {
+      allow read: if firestore.exists(/databases/(default)/documents/invitations/$(token))
+        || (request.auth != null
+          && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)));
+      allow create: if firestore.exists(/databases/(default)/documents/invitations/$(token))
+        && ((request.resource.contentType.matches('image/.*') && request.resource.size < 8 * 1024 * 1024)
+            || (request.resource.contentType.matches('video/.*') && request.resource.size < 30 * 1024 * 1024));
+      allow update, delete: if request.auth != null
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+    }
+  }
+}

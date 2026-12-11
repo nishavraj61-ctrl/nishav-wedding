@@ -1,0 +1,19 @@
+# Whitelist only the wedding project; ignore everything else (home dir holds credentials/config)
+/*
+!/.gitignore
+!/wedding-invite/
+!/wedding-tracker/
+!/e2e/
+!/rules-tests/
+!/GUIDE.md
+!/firebase.json
+!/build-all.sh
+!/regression.sh
+!/build-single.sh
+!/serve.mjs
+!/start-demo.sh
+node_modules/
+dist/
+*.zip
+.env
+.env.local

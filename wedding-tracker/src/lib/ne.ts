@@ -1,0 +1,21 @@
+/** Nepali text for the few interface keys that are written in English. */
+export const NE: Record<string, string> = {
+  'Call': 'फोन गर्नुहोस्',
+  'Full-screen': 'पूरा स्क्रिन',
+  'Invitation Analytics': 'निमन्त्रणा विश्लेषण',
+  'Invitation Design': 'निमन्त्रणा डिजाइन',
+  'Invitation Overview': 'निमन्त्रणा सारांश',
+  'Live Preview': 'लाइभ प्रिभ्यू',
+  'Main Overview': 'मुख्य सारांश',
+  'Management Team': 'व्यवस्थापन टिम',
+  'Message copy': 'सन्देश कपी',
+  'Personal invitation': 'व्यक्तिगत निमन्त्रणा',
+  'Personalized invitation preview': 'व्यक्तिगत निमन्त्रणा प्रिभ्यू',
+  'RSVP': 'उपस्थितिको जवाफ (RSVP)',
+  'Refresh': 'रिफ्रेस',
+  'Regenerate': 'फेरि बनाउनुहोस्',
+  'Send Personalized Invitation': 'व्यक्तिगत निमन्त्रणा पठाउनुहोस्',
+  'Wedding Information': 'विवाहको जानकारी',
+  'Wedding Invitation': 'विवाह निमन्त्रणा',
+  'Wedding Management': 'विवाह व्यवस्थापन',
+};

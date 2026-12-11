@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --color-maroon-950: #24080e;
+  --color-maroon-900: #3d0c17;
+  --color-maroon-800: #5a1020;
+  --color-crimson-700: #7f1626;
+  --color-crimson-600: #9b1c2e;
+  --color-gold-300: #ecd48a;
+  --color-gold-400: #d9b65c;
+  --color-gold-500: #c29a3e;
+  --color-gold-600: #9c7826;
+  --color-brick-700: #8f1d14;
+  --color-brick-800: #6b130e;
+  --color-brick-900: #4d0b09;
+  --color-ivory-50: #fffaf0;
+  --color-ivory-100: #fbf3e0;
+  --color-ivory-200: #f3e6c8;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #fbf4e4; color: #3d0c17; font-family: "Noto Sans Devanagari", "Mukta", system-ui, -apple-system, sans-serif; overscroll-behavior-y: none; }
+button, input, select, textarea { font: inherit; }
+.pb-nav { padding-bottom: calc(5.25rem + env(safe-area-inset-bottom)); }

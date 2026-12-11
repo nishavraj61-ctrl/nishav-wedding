@@ -1,0 +1,260 @@
+import { formatAdDate, formatTime } from './format';
+import { resolveFont } from './fonts';
+import type { Lang } from './lang';
+import type { InvitationData } from '../types/invitation';
+
+const W = 1080;
+const H = 2040;
+
+export interface CardHelpers {
+  lang: Lang;
+  t: (ne: string, en: string) => string;
+  nm: (ne: string, en: string) => string;
+  num: (s: string) => string;
+  /** Where the QR code leads. Defaults to this site's permanent memories page. */
+  memoriesUrl?: string;
+}
+
+/** Rasterises the still bride & groom artwork (same SVG as the website) so it can be drawn on the canvas. */
+async function loadCouple(): Promise<HTMLImageElement | null> {
+  try {
+    const [{ renderToStaticMarkup }, { createElement }, mod] = await Promise.all([
+      import('react-dom/server'),
+      import('react'),
+      import('../components/public/couple/NepaliCouple'),
+    ]);
+    const html = renderToStaticMarkup(createElement(mod.default, { scene: 'hands', still: true }));
+    let svg = html.slice(html.indexOf('<svg'), html.lastIndexOf('</svg>') + 6); // drop the wrapper div
+    if (!svg.includes('xmlns=')) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    svg = svg.replace('<svg', '<svg width="640" height="660"');
+    const img = new Image();
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    try {
+      await new Promise<void>((res, rej) => {
+        img.onload = () => res();
+        img.onerror = () => rej(new Error('couple-img'));
+        img.src = url;
+      });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    return img;
+  } catch (err) {
+    console.error(err);
+    return null; // the card is still useful without the artwork
+  }
+}
+
+/** Draws a QR code (real, scannable) on a cream plate, centred at cx. */
+async function drawQr(ctx: Ctx, text: string, cx: number, top: number, size: number) {
+  const QR = await import('qrcode');
+  const qr = QR.create(text, { errorCorrectionLevel: 'M' });
+  const n = qr.modules.size;
+  const pad = 22;
+  const plate = size + pad * 2;
+  const x0 = cx - plate / 2;
+  ctx.fillStyle = '#fff6dc';
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x0, top, plate, plate, 18);
+  else ctx.rect(x0, top, plate, plate);
+  ctx.fill();
+  ctx.strokeStyle = '#d4a93f';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  const cell = size / n;
+  ctx.fillStyle = '#4a0d0a';
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++)
+      if (qr.modules.get(r, c)) ctx.fillRect(Math.round(x0 + pad + c * cell), Math.round(top + pad + r * cell), Math.ceil(cell), Math.ceil(cell));
+  return plate;
+}
+
+type Ctx = CanvasRenderingContext2D;
+
+function goldGradient(ctx: Ctx, y0: number, y1: number): CanvasGradient {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, '#f6e3a1');
+  g.addColorStop(0.5, '#d4a93f');
+  g.addColorStop(1, '#a8812d');
+  return g;
+}
+
+/** Splits text into at most maxLines lines that fit maxWidth; shrinks the font until it fits. */
+function fitLines(ctx: Ctx, text: string, family: string, weight: string, start: number, min: number, maxWidth: number, maxLines: number): { size: number; lines: string[] } {
+  for (let size = start; size >= min; size -= 2) {
+    ctx.font = `${weight} ${size}px ${family}`;
+    const words = text.split(/\s+/).filter(Boolean);
+    const lines: string[] = [];
+    let cur = '';
+    for (const w of words) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (ctx.measureText(next).width <= maxWidth || !cur) cur = next;
+      else {
+        lines.push(cur);
+        cur = w;
+      }
+    }
+    if (cur) lines.push(cur);
+    if (lines.length <= maxLines && lines.every((l) => ctx.measureText(l).width <= maxWidth)) return { size, lines };
+  }
+  ctx.font = `${weight} ${min}px ${family}`;
+  return { size: min, lines: [text] };
+}
+
+function drawText(ctx: Ctx, text: string, y: number, o: { family: string; weight?: string; size: number; min?: number; fill: string | CanvasGradient; maxWidth?: number; maxLines?: number; lineGap?: number }): number {
+  if (!text.trim()) return y;
+  const { size, lines } = fitLines(ctx, text, o.family, o.weight ?? '400', o.size, o.min ?? Math.round(o.size * 0.5), o.maxWidth ?? W - 260, o.maxLines ?? 1);
+  ctx.fillStyle = o.fill;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const lh = size * (o.lineGap ?? 1.3);
+  lines.forEach((l, i) => ctx.fillText(l, W / 2, y + size + i * lh));
+  return y + size + (lines.length - 1) * lh + size * 0.35;
+}
+
+function corner(ctx: Ctx, x: number, y: number, sx: number, sy: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sx, sy);
+  ctx.strokeStyle = '#d4a93f';
+  ctx.fillStyle = '#d4a93f';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 150);
+  ctx.quadraticCurveTo(0, 0, 150, 0);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, 100);
+  ctx.quadraticCurveTo(0, 28, 28, 28);
+  ctx.quadraticCurveTo(28, 0, 100, 0);
+  ctx.stroke();
+  for (const [cx, cy, r] of [[0, 0, 12], [60, 14, 6], [14, 60, 6], [100, 30, 4], [30, 100, 4]]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Draws the personalised card and returns a PNG. Everything shown comes from the invitation data. */
+export async function renderCardPng(data: InvitationData, salutation: string, h: CardHelpers, format: 'png' | 'jpg' = 'png'): Promise<Blob> {
+  const nameFam = `"${resolveFont(data.fonts.name).family}", "Cormorant Garamond", serif`;
+  const headFam = `"${resolveFont(data.fonts.heading).family}", "Cormorant Garamond", serif`;
+  const bodyFam = `"${resolveFont(data.fonts.body).family}", system-ui, sans-serif`;
+  try {
+    await Promise.all([nameFam, headFam, bodyFam].map((f) => document.fonts.load(`40px ${f}`, 'अकखग ABC')));
+  } catch {
+    /* draw with fallback fonts */
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas-unavailable');
+
+  const bg = ctx.createRadialGradient(W / 2, 0, 50, W / 2, H * 0.4, H);
+  bg.addColorStop(0, '#962016');
+  bg.addColorStop(0.5, '#6b130e');
+  bg.addColorStop(1, '#470a08');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = '#d4a93f';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(36, 36, W - 72, H - 72);
+  ctx.lineWidth = 1.5;
+  ctx.globalAlpha = 0.5;
+  ctx.strokeRect(58, 58, W - 116, H - 116);
+  ctx.globalAlpha = 1;
+  corner(ctx, 46, 46, 1, 1);
+  corner(ctx, W - 46, 46, -1, 1);
+  corner(ctx, 46, H - 46, 1, -1);
+  corner(ctx, W - 46, H - 46, -1, -1);
+
+  // the couple (same artwork as the website), with a soft gold glow behind
+  const couple = await loadCouple();
+  const glow = ctx.createRadialGradient(W / 2, 300, 20, W / 2, 300, 280);
+  glow.addColorStop(0, 'rgba(240,210,122,0.35)');
+  glow.addColorStop(1, 'rgba(240,210,122,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 60, W, 520);
+  if (couple) ctx.drawImage(couple, W / 2 - 235, 76, 470, 485);
+  else {
+    ctx.fillStyle = '#f0d27a';
+    ctx.font = `400 90px ${headFam}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('ॐ', W / 2, 300);
+  }
+
+  let y = 584;
+  y = drawText(ctx, data.greeting, y, { family: headFam, size: 36, fill: '#f0d27a' });
+  y = drawText(ctx, h.t('हार्दिक निमन्त्रणा', 'Warm Invitation'), y + 6, { family: nameFam, size: 100, min: 56, fill: goldGradient(ctx, y, y + 120) });
+
+  // divider
+  y += 14;
+  const line = ctx.createLinearGradient(W / 2 - 220, 0, W / 2 + 220, 0);
+  line.addColorStop(0, 'rgba(212,169,63,0)');
+  line.addColorStop(0.5, '#d4a93f');
+  line.addColorStop(1, 'rgba(212,169,63,0)');
+  ctx.fillStyle = line;
+  ctx.fillRect(W / 2 - 220, y, 440, 3);
+  ctx.beginPath();
+  ctx.arc(W / 2, y + 1.5, 9, 0, Math.PI * 2);
+  ctx.fillStyle = '#d4a93f';
+  ctx.fill();
+  y += 40;
+
+  // guest name: auto-sized, up to 2 lines
+  y = drawText(ctx, salutation, y, { family: nameFam, size: 78, min: 40, fill: '#fff6dc', maxLines: 2, maxWidth: W - 240, lineGap: 1.25 });
+  y = drawText(ctx, h.t('लाई विवाह समारोहमा हार्दिक निमन्त्रणा', 'is warmly invited to the wedding of'), y + 14, { family: bodyFam, size: 36, min: 24, fill: '#f3e6c4', maxLines: 2, maxWidth: W - 260 });
+
+  y = drawText(ctx, h.t(data.headingNe, data.headingEn), y + 24, { family: nameFam, size: 118, min: 64, fill: goldGradient(ctx, y + 24, y + 170) });
+  y = drawText(ctx, h.nm(data.groomNe, data.groomEn), y + 12, { family: nameFam, size: 80, min: 44, fill: goldGradient(ctx, y + 12, y + 100) });
+  y = drawText(ctx, '&', y, { family: bodyFam, size: 54, fill: '#fff6dc' });
+  y = drawText(ctx, h.nm(data.brideNe, data.brideEn), y, { family: nameFam, size: 80, min: 44, fill: goldGradient(ctx, y, y + 100) });
+
+  // date / venue
+  const first = data.events[0];
+  if (first) {
+    y += 14;
+    ctx.fillStyle = 'rgba(212,169,63,0.7)';
+    ctx.fillRect(160, y, W - 320, 2);
+    y += 22;
+    const bs = h.num(h.t(first.bsDateNe, first.bsDateEn));
+    const ad = formatAdDate(first.adDate, h.lang);
+    const time = formatTime(first.ceremonyTime, h.lang);
+    const venue = [h.t(first.venueNe, first.venueEn), h.t(first.addressNe, first.addressEn)].filter((x) => x.trim()).join(', ');
+    y = drawText(ctx, [bs, ad].filter(Boolean).join(' · '), y, { family: bodyFam, size: 36, min: 24, fill: '#fff6dc', maxLines: 2 });
+    y = drawText(ctx, time, y, { family: bodyFam, size: 34, min: 22, fill: '#f3e6c4' });
+    y = drawText(ctx, venue, y + 6, { family: bodyFam, size: 34, min: 22, fill: '#f3e6c4', maxLines: 2 });
+  }
+  // personal message
+  const msg = h.t('तपाईंको उपस्थितिले हाम्रो खुसी पूर्ण हुनेछ।', 'Your presence will make our day complete.');
+  y = drawText(ctx, msg, y + 34, { family: nameFam, size: 44, min: 28, fill: '#f0d27a', maxLines: 2, maxWidth: W - 300 });
+
+  // QR to the permanent wedding memories
+  const target = h.memoriesUrl ?? `${window.location.origin}/memories`;
+  const qrTop = Math.min(y + 36, H - 400);
+  try {
+    const plate = await drawQr(ctx, target, W / 2 - 250, qrTop, 190);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff6dc';
+    const tx = W / 2 - 250 + plate / 2 + 30;
+    ctx.font = `600 40px ${nameFam}`;
+    ctx.fillText(h.t('हाम्रो विवाहका सम्झना', 'Our Wedding Memories'), tx, qrTop + 80);
+    ctx.fillStyle = '#f3e6c4';
+    ctx.font = `400 30px ${bodyFam}`;
+    ctx.fillText(h.t('फोटो र भिडियो हेर्न स्क्यान गर्नुहोस्', 'Scan to see photos & videos'), tx, qrTop + 130);
+    ctx.fillStyle = '#d9bd72';
+    ctx.font = `400 26px ${bodyFam}`;
+    ctx.fillText(h.t('यो पेज सधैँ खुला रहनेछ', 'This page stays open forever'), tx, qrTop + 176);
+  } catch (err) {
+    console.error(err);
+  }
+
+  const contact = [data.contactName, data.contactPhone].filter(Boolean).join(' — ');
+  if (contact) drawText(ctx, contact, H - 190, { family: bodyFam, size: 30, min: 20, fill: '#d9bd72' });
+
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('card-failed'))), format === 'jpg' ? 'image/jpeg' : 'image/png', 0.93));
+}
