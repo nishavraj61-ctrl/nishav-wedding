@@ -22,10 +22,10 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     await setDoc(doc(db, 'admins/adminUid'), { ok: true }); // no side written = groom's side
-    await setDoc(doc(db, 'admins/brideAdminUid'), { ok: true, side: 'bride' });
+    await setDoc(doc(db, 'admins/brideAdminUid'), { ok: true, side: 'bride', owner: 'brideAdminUid' });
     await setDoc(doc(db, 'invitation/main'), { groomNe: 'x' });
-    await setDoc(doc(db, `invitations/${TOKEN}`), { guestId: 'g1', salutationNe: 's', salutationEn: '', maxAttendees: 4, side: 'groom', openCount: 0 });
-    await setDoc(doc(db, 'guests/g1'), { nameNe: 'x', phone: '090', side: 'groom' });
+    await setDoc(doc(db, `invitations/${TOKEN}`), { guestId: 'g1', salutationNe: 's', salutationEn: '', maxAttendees: 4, side: 'groom', owner: 'adminUid', openCount: 0 });
+    await setDoc(doc(db, 'guests/g1'), { nameNe: 'x', phone: '090', side: 'groom', owner: 'adminUid' });
   });
 });
 
@@ -60,8 +60,8 @@ describe('private collections (guest phone numbers etc.)', () => {
   }
   it('admin can read and write private collections', async () => {
     await assertSucceeds(getDoc(doc(admin(), 'guests/g1')));
-    await assertSucceeds(setDoc(doc(admin(), 'guests/g2'), { nameNe: 'y', phone: '1', side: 'groom' }));
-    await assertSucceeds(setDoc(doc(admin(), 'expenses/x'), { amount: 5, side: 'groom' }));
+    await assertSucceeds(setDoc(doc(admin(), 'guests/g2'), { nameNe: 'y', phone: '1', side: 'groom', owner: 'adminUid' }));
+    await assertSucceeds(setDoc(doc(admin(), 'expenses/x'), { amount: 5, side: 'groom', owner: 'adminUid' }));
   });
   it('an admin can read only their own admins record; nobody writes or lists it', async () => {
     await assertSucceeds(getDoc(doc(admin(), 'admins/adminUid')));
@@ -90,18 +90,18 @@ describe('invitations/{token}', () => {
     await assertFails(updateDoc(doc(anon(), `invitations/${TOKEN}`), { salutationNe: 'hacked' }));
   });
   it('a visitor cannot create or delete invitations', async () => {
-    await assertFails(setDoc(doc(anon(), 'invitations/NewToken12345678'), { guestId: 'g', maxAttendees: 1, side: 'groom', openCount: 0 }));
+    await assertFails(setDoc(doc(anon(), 'invitations/NewToken12345678'), { guestId: 'g', maxAttendees: 1, side: 'groom', owner: 'adminUid', openCount: 0 }));
     await assertFails(deleteDoc(doc(anon(), `invitations/${TOKEN}`)));
   });
   it('admin can create, edit and delete', async () => {
-    await assertSucceeds(setDoc(doc(admin(), 'invitations/NewToken12345678'), { guestId: 'g', maxAttendees: 1, side: 'groom', openCount: 0 }));
+    await assertSucceeds(setDoc(doc(admin(), 'invitations/NewToken12345678'), { guestId: 'g', maxAttendees: 1, side: 'groom', owner: 'adminUid', openCount: 0 }));
     await assertSucceeds(updateDoc(doc(admin(), `invitations/${TOKEN}`), { salutationNe: 'new' }));
     await assertSucceeds(deleteDoc(doc(admin(), `invitations/${TOKEN}`)));
   });
 });
 
 describe('rsvpResponses/{token}', () => {
-  const ok = { guestId: 'g1', status: 'yes', attendees: 2, side: 'groom', message: 'hi', updatedAt: 1 };
+  const ok = { guestId: 'g1', status: 'yes', attendees: 2, side: 'groom', owner: 'adminUid', message: 'hi', updatedAt: 1 };
   it('a visitor can create a valid RSVP and read it back, but not list', async () => {
     await assertSucceeds(setDoc(doc(anon(), `rsvpResponses/${TOKEN}`), ok));
     await assertSucceeds(getDoc(doc(anon(), `rsvpResponses/${TOKEN}`)));
@@ -139,7 +139,7 @@ describe('rsvpResponses/{token}', () => {
 describe("each side's private guests, links and RSVPs", () => {
   const sg = (side: string, extra = {}) => ({ nameNe: 'a', phone: '0', side, ...extra });
   it("a bride-side admin cannot read, change or delete the groom's guest, link or RSVP", async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), `rsvpResponses/${TOKEN}`), { guestId: 'g1', status: 'yes', attendees: 2, side: 'groom', message: '', updatedAt: 1 }));
+    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), `rsvpResponses/${TOKEN}`), { guestId: 'g1', status: 'yes', attendees: 2, side: 'groom', owner: 'adminUid', message: '', updatedAt: 1 }));
     await assertFails(getDoc(doc(brideAdmin(), 'guests/g1')));
     await assertFails(updateDoc(doc(brideAdmin(), 'guests/g1'), { phone: 'x' }));
     await assertFails(deleteDoc(doc(brideAdmin(), 'guests/g1')));
@@ -150,8 +150,8 @@ describe("each side's private guests, links and RSVPs", () => {
   it('listing is limited to your own side, and refused if the query is not limited', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'guests/b1'), sg('bride'));
-      await setDoc(doc(ctx.firestore(), 'invitations/BrideToken1234567'), { guestId: 'b1', maxAttendees: 1, side: 'bride', openCount: 0 });
-      await setDoc(doc(ctx.firestore(), 'rsvpResponses/BrideToken1234567'), { guestId: 'b1', status: 'no', attendees: 0, side: 'bride', message: '', updatedAt: 1 });
+      await setDoc(doc(ctx.firestore(), 'invitations/BrideToken1234567'), { guestId: 'b1', maxAttendees: 1, side: 'bride', owner: 'brideAdminUid', openCount: 0 });
+      await setDoc(doc(ctx.firestore(), 'rsvpResponses/BrideToken1234567'), { guestId: 'b1', status: 'no', attendees: 0, side: 'bride', owner: 'brideAdminUid', message: '', updatedAt: 1 });
     });
     const { query, where } = await import('firebase/firestore');
     for (const col of ['guests', 'invitations', 'rsvpResponses']) {
@@ -164,8 +164,8 @@ describe("each side's private guests, links and RSVPs", () => {
     }
   });
   it('attendance (wedding day) is private per side too', async () => {
-    await assertSucceeds(setDoc(doc(admin(), 'attendance/g1'), { actual: 2, side: 'groom', updatedAt: 1 }));
-    await assertFails(setDoc(doc(admin(), 'attendance/g2'), { actual: 2, side: 'bride', updatedAt: 1 }));
+    await assertSucceeds(setDoc(doc(admin(), 'attendance/g1'), { actual: 2, side: 'groom', owner: 'adminUid', updatedAt: 1 }));
+    await assertFails(setDoc(doc(admin(), 'attendance/g2'), { actual: 2, side: 'bride', owner: 'brideAdminUid', updatedAt: 1 }));
     await assertFails(setDoc(doc(admin(), 'attendance/g3'), { actual: 2, updatedAt: 1 }));
     await assertFails(getDoc(doc(brideAdmin(), 'attendance/g1')));
     await assertFails(updateDoc(doc(brideAdmin(), 'attendance/g1'), { actual: 9 }));
@@ -178,13 +178,13 @@ describe("each side's private guests, links and RSVPs", () => {
   it("budget, vendors, team, tasks, shopping, events and settings are private per side", async () => {
     const { query, where } = await import('firebase/firestore');
     for (const col of ['expenses', 'vendors', 'weddingEvents', 'shopping', 'team', 'teamTasks', 'invitationStatus', 'settings']) {
-      await assertSucceeds(setDoc(doc(admin(), `${col}/r1`), { data: {}, side: 'groom', updatedAt: 1 }));
-      await assertSucceeds(setDoc(doc(brideAdmin(), `${col}/r2`), { data: {}, side: 'bride', updatedAt: 1 }));
+      await assertSucceeds(setDoc(doc(admin(), `${col}/r1`), { data: {}, side: 'groom', owner: 'adminUid', updatedAt: 1 }));
+      await assertSucceeds(setDoc(doc(brideAdmin(), `${col}/r2`), { data: {}, side: 'bride', owner: 'brideAdminUid', updatedAt: 1 }));
       await assertFails(setDoc(doc(admin(), `${col}/r3`), { data: {}, updatedAt: 1 })); // no side
-      await assertFails(setDoc(doc(admin(), `${col}/r4`), { data: {}, side: 'bride', updatedAt: 1 }));
+      await assertFails(setDoc(doc(admin(), `${col}/r4`), { data: {}, side: 'bride', owner: 'brideAdminUid', updatedAt: 1 }));
       await assertFails(getDoc(doc(brideAdmin(), `${col}/r1`)));
       await assertFails(getDoc(doc(admin(), `${col}/r2`)));
-      await assertFails(setDoc(doc(brideAdmin(), `${col}/r1`), { data: { hacked: 1 }, side: 'bride', updatedAt: 2 }));
+      await assertFails(setDoc(doc(brideAdmin(), `${col}/r1`), { data: { hacked: 1 }, side: 'bride', owner: 'brideAdminUid', updatedAt: 2 }));
       await assertFails(deleteDoc(doc(brideAdmin(), `${col}/r1`)));
       await assertSucceeds(getDocs(query(collection(brideAdmin(), col), where('side', '==', 'bride'))));
       await assertFails(getDocs(query(collection(brideAdmin(), col), where('side', '==', 'groom'))));
@@ -204,19 +204,19 @@ describe("each side's private guests, links and RSVPs", () => {
     await assertFails(setDoc(doc(brideAdmin(), 'guests/b3'), sg('groom')));
     await assertFails(setDoc(doc(admin(), 'guests/g9'), sg('bride')));
     await assertFails(setDoc(doc(admin(), 'guests/g8'), { nameNe: 'no side', phone: '0' }));
-    await assertSucceeds(setDoc(doc(brideAdmin(), 'invitations/BrideToken7654321'), { guestId: 'b2', maxAttendees: 1, side: 'bride', openCount: 0 }));
-    await assertFails(setDoc(doc(brideAdmin(), 'invitations/BrideToken0000000'), { guestId: 'b3', maxAttendees: 1, side: 'groom', openCount: 0 }));
-    await assertFails(updateDoc(doc(brideAdmin(), 'guests/b2'), { side: 'groom' }));
+    await assertSucceeds(setDoc(doc(brideAdmin(), 'invitations/BrideToken7654321'), { guestId: 'b2', maxAttendees: 1, side: 'bride', owner: 'brideAdminUid', openCount: 0 }));
+    await assertFails(setDoc(doc(brideAdmin(), 'invitations/BrideToken0000000'), { guestId: 'b3', maxAttendees: 1, side: 'groom', owner: 'adminUid', openCount: 0 }));
+    await assertFails(updateDoc(doc(brideAdmin(), 'guests/b2'), { side: 'groom', owner: 'adminUid' }));
   });
   it("a guest's RSVP must carry the side of their own invitation", async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'invitations/BrideToken1234567'), { guestId: 'b1', maxAttendees: 2, side: 'bride', openCount: 0 }));
+    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'invitations/BrideToken1234567'), { guestId: 'b1', maxAttendees: 2, side: 'bride', owner: 'brideAdminUid', openCount: 0 }));
     const r = { guestId: 'b1', status: 'yes', attendees: 1, message: '', updatedAt: 1 };
-    await assertSucceeds(setDoc(doc(anon(), 'rsvpResponses/BrideToken1234567'), { ...r, side: 'bride' }));
-    await assertFails(setDoc(doc(anon(), 'rsvpResponses/BrideToken1234567'), { ...r, side: 'groom' }));
+    await assertSucceeds(setDoc(doc(anon(), 'rsvpResponses/BrideToken1234567'), { ...r, side: 'bride', owner: 'brideAdminUid' }));
+    await assertFails(setDoc(doc(anon(), 'rsvpResponses/BrideToken1234567'), { ...r, side: 'groom', owner: 'adminUid' }));
     await assertFails(setDoc(doc(anon(), 'rsvpResponses/BrideToken1234567'), r));
   });
   it('the guest can still open their own link and bump the open counter, whichever side', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'invitations/BrideToken1234567'), { guestId: 'b1', maxAttendees: 2, side: 'bride', openCount: 0 }));
+    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'invitations/BrideToken1234567'), { guestId: 'b1', maxAttendees: 2, side: 'bride', owner: 'brideAdminUid', openCount: 0 }));
     await assertSucceeds(getDoc(doc(anon(), 'invitations/BrideToken1234567')));
     await assertSucceeds(updateDoc(doc(anon(), 'invitations/BrideToken1234567'), { openCount: 1, lastOpenedAt: 1 }));
   });

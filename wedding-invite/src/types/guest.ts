@@ -12,6 +12,7 @@ export interface Guest {
   phone: string; // PRIVATE: stored in guests only, never in the public invitations doc
   maxAttendees: number; // how many people this invitation covers (1 = individual, 4 = family of four)
   side?: Side; // which family invited this guest (missing = groom side)
+  owner?: string; // uid of the admin who owns this guest
   createdFrom: 'invite-admin' | 'tracker';
   createdAt: number;
   updatedAt?: number; // used by the Tracker to detect edit conflicts
@@ -24,6 +25,7 @@ export interface InvitationDoc {
   salutationEn: string;
   maxAttendees: number;
   side: Side;
+  owner?: string; // uid of the admin who owns the guest (copied onto the RSVP so only that admin can read it)
   openCount: number;
   firstOpenedAt?: unknown; // Firestore timestamp, set the first time the link is opened
 }

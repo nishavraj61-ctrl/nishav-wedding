@@ -1,5 +1,5 @@
 import { getFirestore, collection, doc, getDoc, onSnapshot, query, where, writeBatch, setDoc, type Firestore } from 'firebase/firestore';
-import { asSide, getSide } from '@invite/lib/side';
+import { asSide, getOwner, getSide } from '@invite/lib/side';
 import { firebaseApp } from './backend';
 import type { Cloud } from './cloud';
 import { COLLECTIONS, type Attendance, type Guest, type LocalRecord, type Rsvp, type SettingsDoc } from '../types';
@@ -25,13 +25,13 @@ export function firebaseCloud(): Cloud {
     },
     async createGuest(g) {
       const b = writeBatch(db);
-      b.set(doc(db, 'guests', g.id), { ...g, side: asSide(g.side) });
-      b.set(doc(db, 'invitations', g.token), { guestId: g.id, salutationNe: g.salutationNe, salutationEn: g.salutationEn, maxAttendees: g.maxAttendees, side: asSide(g.side), openCount: 0 });
+      b.set(doc(db, 'guests', g.id), { ...g, side: asSide(g.side), owner: getOwner() });
+      b.set(doc(db, 'invitations', g.token), { guestId: g.id, salutationNe: g.salutationNe, salutationEn: g.salutationEn, maxAttendees: g.maxAttendees, side: asSide(g.side), owner: getOwner(), openCount: 0 });
       await b.commit();
     },
     async updateGuest(g) {
       const b = writeBatch(db);
-      b.set(doc(db, 'guests', g.id), { ...g, side: asSide(g.side) });
+      b.set(doc(db, 'guests', g.id), { ...g, side: asSide(g.side), owner: getOwner() });
       b.update(doc(db, 'invitations', g.token), { salutationNe: g.salutationNe, salutationEn: g.salutationEn, maxAttendees: g.maxAttendees });
       await b.commit();
     },
@@ -48,28 +48,28 @@ export function firebaseCloud(): Cloud {
       return s.exists() ? { guestId, actual: Number(s.data().actual) || 0, updatedAt: ms(s.data().updatedAt) } : null;
     },
     async setAttendance(a) {
-      await setDoc(doc(db, 'attendance', a.guestId), { actual: a.actual, side: getSide(), updatedAt: a.updatedAt });
+      await setDoc(doc(db, 'attendance', a.guestId), { actual: a.actual, side: getSide(), owner: getOwner(), updatedAt: a.updatedAt });
     },
     async getSettings(id) {
       const s = await getDoc(doc(db, 'settings', settingsDocId(id)));
       return s.exists() ? { id, data: (s.data().data as Record<string, unknown>) ?? {}, updatedAt: ms(s.data().updatedAt) } : null;
     },
     async setSettings(s: SettingsDoc) {
-      await setDoc(doc(db, 'settings', settingsDocId(s.id)), { data: s.data, side: getSide(), updatedAt: s.updatedAt });
+      await setDoc(doc(db, 'settings', settingsDocId(s.id)), { data: s.data, side: getSide(), owner: getOwner(), updatedAt: s.updatedAt });
     },
     async getRecord(col, id) {
       const s = await getDoc(doc(db, col, id));
       return s.exists() ? { key: `${col}/${id}`, col, id, data: (s.data().data as Record<string, unknown>) ?? {}, updatedAt: ms(s.data().updatedAt), deleted: Boolean(s.data().deleted) } : null;
     },
     async setRecord(r: LocalRecord) {
-      await setDoc(doc(db, r.col, r.id), { data: r.data, side: getSide(), updatedAt: r.updatedAt, deleted: Boolean(r.deleted) });
+      await setDoc(doc(db, r.col, r.id), { data: r.data, side: getSide(), owner: getOwner(), updatedAt: r.updatedAt, deleted: Boolean(r.deleted) });
     },
     subscribe(h, onError) {
       const labelled = (label: string) => (e: unknown) => onError(e, label);
       const unsubs = [
-        onSnapshot(query(collection(db, 'guests'), where('side', '==', getSide())), (snap) => h.guests(snap.docs.map((d) => ({ ...(d.data() as Guest), id: d.id }))), labelled('guests')),
+        onSnapshot(query(collection(db, 'guests'), where('owner', '==', getOwner())), (snap) => h.guests(snap.docs.map((d) => ({ ...(d.data() as Guest), id: d.id }))), labelled('guests')),
         onSnapshot(
-          query(collection(db, 'rsvpResponses'), where('side', '==', getSide())),
+          query(collection(db, 'rsvpResponses'), where('owner', '==', getOwner())),
           (snap) =>
             h.rsvps(
               snap.docs.map(
@@ -78,9 +78,9 @@ export function firebaseCloud(): Cloud {
             ),
           labelled('rsvpResponses'),
         ),
-        onSnapshot(query(collection(db, 'attendance'), where('side', '==', getSide())), (snap) => h.attendance(snap.docs.map((d): Attendance => ({ guestId: d.id, actual: Number(d.data().actual) || 0, updatedAt: ms(d.data().updatedAt) }))), labelled('attendance')),
+        onSnapshot(query(collection(db, 'attendance'), where('owner', '==', getOwner())), (snap) => h.attendance(snap.docs.map((d): Attendance => ({ guestId: d.id, actual: Number(d.data().actual) || 0, updatedAt: ms(d.data().updatedAt) }))), labelled('attendance')),
         onSnapshot(
-          query(collection(db, 'invitations'), where('side', '==', getSide())),
+          query(collection(db, 'invitations'), where('owner', '==', getOwner())),
           (snap) => {
             const m: Record<string, number> = {};
             snap.docs.forEach((d) => (m[d.id] = Number(d.data().openCount) || 0));
@@ -88,12 +88,12 @@ export function firebaseCloud(): Cloud {
           },
           labelled('invitations'),
         ),
-        onSnapshot(query(collection(db, 'settings'), where('side', '==', getSide())), (snap) => h.settings(snap.docs.map((d): SettingsDoc => ({ id: settingsLocalId(d.id), data: (d.data().data as Record<string, unknown>) ?? {}, updatedAt: ms(d.data().updatedAt) }))), labelled('settings')),
+        onSnapshot(query(collection(db, 'settings'), where('owner', '==', getOwner())), (snap) => h.settings(snap.docs.map((d): SettingsDoc => ({ id: settingsLocalId(d.id), data: (d.data().data as Record<string, unknown>) ?? {}, updatedAt: ms(d.data().updatedAt) }))), labelled('settings')),
       ];
       for (const col of COLLECTIONS) {
         unsubs.push(
           onSnapshot(
-            query(collection(db, col), where('side', '==', getSide())),
+            query(collection(db, col), where('owner', '==', getOwner())),
             (snap) => h.records(col, snap.docs.map((d): LocalRecord => ({ key: `${col}/${d.id}`, col, id: d.id, data: (d.data().data as Record<string, unknown>) ?? {}, updatedAt: ms(d.data().updatedAt), deleted: Boolean(d.data().deleted) }))),
             labelled(col),
           ),

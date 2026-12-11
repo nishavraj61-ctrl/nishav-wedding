@@ -27,6 +27,16 @@ export const setSide = (s: Side): void => {
   mine = s;
 };
 
+/**
+ * The signed-in admin's own id. Every private record carries it as `owner`, and Firestore only lets an admin read the
+ * records whose owner is that admin (the plainest, most reliable kind of rule), so each login sees only its own data.
+ */
+let me = '';
+export const getOwner = (): string => me;
+export const setOwner = (uid: string): void => {
+  me = uid;
+};
+
 /** Events a visitor may see: the shared ones plus the ones for their own side. The general page (no side) shows only shared events. */
 export function visibleEvents<T extends { side?: unknown }>(events: T[], side: Side | null): T[] {
   return events.filter((e) => {

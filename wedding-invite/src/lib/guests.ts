@@ -1,5 +1,5 @@
 import { backendReady, firebaseApp } from './backend';
-import { asSide, getSide } from './side';
+import { asSide, getSide, getOwner } from './side';
 import { newGuestId, newToken } from './token';
 import type { Guest, GuestDraft, InvitationDoc } from '../types/guest';
 
@@ -43,6 +43,7 @@ const toInvitation = (g: Guest): InvitationDoc => ({
   salutationEn: g.salutationEn,
   maxAttendees: g.maxAttendees,
   side: asSide(g.side),
+  owner: g.owner,
   openCount: 0,
 });
 
@@ -72,7 +73,7 @@ export function subscribeGuests(onData: (g: Guest[]) => void, onError: (e: unkno
       if (cancelled) return;
       const db = getFirestore(firebaseApp());
       unsub = onSnapshot(
-        query(collection(db, 'guests'), where('side', '==', getSide())), // each side sees only its own guests
+        query(collection(db, 'guests'), where('owner', '==', getOwner())), // each login sees only the guests it owns
         (snap) => onData(snap.docs.map((d) => ({ ...(d.data() as Guest), id: d.id })).sort((a, b) => a.createdAt - b.createdAt)),
         (err) => onError(err),
       );
@@ -95,6 +96,7 @@ export async function createGuests(drafts: GuestDraft[]): Promise<Guest[]> {
     id: newGuestId(),
     token: newToken(),
     side: getSide(),
+    owner: getOwner(),
     createdFrom: 'invite-admin',
     createdAt: now + i, // keeps the pasted order
     updatedAt: now + i,
@@ -108,7 +110,7 @@ export async function createGuests(drafts: GuestDraft[]): Promise<Guest[]> {
   for (let i = 0; i < created.length; i += 200) {
     const batch = writeBatch(db);
     for (const g of created.slice(i, i + 200)) {
-      batch.set(doc(db, 'guests', g.id), g);
+      batch.set(doc(db, 'guests', g.id), { ...g, owner: getOwner() });
       batch.set(doc(db, 'invitations', g.token), toInvitation(g));
     }
     await batch.commit();

@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      rules:
+        description: 'Also deploy Firestore + Storage rules (true/false)'
+        default: 'false'
 
 jobs:
   deploy:
@@ -26,12 +30,14 @@ jobs:
           (cd wedding-tracker && npm ci)
       - name: Build both apps
         run: bash build-all.sh
-      - name: Deploy hosting only (rules are deployed by hand, never automatically)
+      - name: Deploy hosting (rules only when you start the workflow by hand with rules=true)
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           if [ -z "$FIREBASE_SA" ]; then echo "Secret FIREBASE_SERVICE_ACCOUNT is missing"; exit 1; fi
           printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx -y firebase-tools@latest deploy --only hosting --project nishav-wedding --non-interactive
+          ONLY=hosting
+          if [ "${{ github.event.inputs.rules }}" = "true" ]; then ONLY="hosting,firestore:rules,storage"; fi
+          npx -y firebase-tools@latest deploy --only "$ONLY" --project nishav-wedding --non-interactive
           rm -f "$RUNNER_TEMP/sa.json"

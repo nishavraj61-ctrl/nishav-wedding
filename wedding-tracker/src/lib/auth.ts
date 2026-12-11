@@ -1,5 +1,5 @@
 import { backendReady, firebaseApp } from './backend';
-import { asSide, setSide, type Side } from '@invite/lib/side';
+import { asSide, setOwner, setSide, type Side } from '@invite/lib/side';
 
 export interface AdminUser {
   email: string;
@@ -15,6 +15,7 @@ async function loadSide(uid: string): Promise<Side> {
     const snap = await getDoc(doc(getFirestore(firebaseApp()), 'admins', uid));
     const side = asSide(snap.exists() ? snap.data().side : undefined);
     setSide(side);
+    setOwner(uid);
     return side;
   } catch {
     return 'groom';

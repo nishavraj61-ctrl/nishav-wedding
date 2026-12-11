@@ -9,11 +9,8 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    // Each admin belongs to one side: admins/<uid> = { side: 'groom' | 'bride' }. No side written = groom.
-    // Guests, invitation links and RSVP answers carry the same field, and an admin only sees/changes their own side's.
-    function mySide() {
-      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('side', 'groom');
-    }
+    // Privacy: every private record carries `owner` = the uid of the admin who made it, and an admin can only
+    // list/read/change the records whose owner is their own uid. (The `side` field stays for the invitation's own use.)
 
     // Public wedding content: anyone reads, only admin writes.
     match /invitation/{id} {
@@ -29,27 +26,27 @@ service cloud.firestore {
     }
     // Guests (phone numbers!): each side sees and changes only its own.
     match /guests/{id} {
-      allow list: if isAdmin() && resource.data.side == mySide();
-      allow get, delete: if isAdmin() && (resource == null || resource.data.side == mySide()); // resource == null: the app checks for a record that may not exist yet
-      allow create: if isAdmin() && request.resource.data.side == mySide();
-      allow update: if isAdmin() && resource.data.side == mySide() && request.resource.data.side == mySide();
+      allow list: if isAdmin() && resource.data.owner == request.auth.uid;
+      allow get, delete: if isAdmin() && (resource == null || resource.data.owner == request.auth.uid); // resource == null: the app checks for a record that may not exist yet
+      allow create: if isAdmin() && request.resource.data.owner == request.auth.uid;
+      allow update: if isAdmin() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid;
     }
     // What actually happened on the wedding day: per guest, so per side as well.
     match /attendance/{id} {
-      allow list: if isAdmin() && resource.data.side == mySide();
-      allow get, delete: if isAdmin() && (resource == null || resource.data.side == mySide());
-      allow create: if isAdmin() && request.resource.data.side == mySide();
-      allow update: if isAdmin() && resource.data.side == mySide() && request.resource.data.side == mySide();
+      allow list: if isAdmin() && resource.data.owner == request.auth.uid;
+      allow get, delete: if isAdmin() && (resource == null || resource.data.owner == request.auth.uid);
+      allow create: if isAdmin() && request.resource.data.owner == request.auth.uid;
+      allow update: if isAdmin() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid;
     }
     match /households/{id}   { allow read, write: if isAdmin(); }
 
 
     // Management records (budget, vendors, events, shopping, team, tasks, who-was-sent-what, settings):
     // every record carries the side of the admin who made it, and each side sees only its own.
-    function sideList() { return isAdmin() && resource.data.side == mySide(); }
-    function sideGetDelete() { return isAdmin() && (resource == null || resource.data.side == mySide()); }
-    function sideCreate() { return isAdmin() && request.resource.data.side == mySide(); }
-    function sideUpdate() { return isAdmin() && resource.data.side == mySide() && request.resource.data.side == mySide(); }
+    function sideList() { return isAdmin() && resource.data.owner == request.auth.uid; }
+    function sideGetDelete() { return isAdmin() && (resource == null || resource.data.owner == request.auth.uid); }
+    function sideCreate() { return isAdmin() && request.resource.data.owner == request.auth.uid; }
+    function sideUpdate() { return isAdmin() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid; }
     match /settings/{id} { allow list: if sideList(); allow get, delete: if sideGetDelete(); allow create: if sideCreate(); allow update: if sideUpdate(); }
     match /weddingEvents/{id} { allow list: if sideList(); allow get, delete: if sideGetDelete(); allow create: if sideCreate(); allow update: if sideUpdate(); }
     match /expenses/{id} { allow list: if sideList(); allow get, delete: if sideGetDelete(); allow create: if sideCreate(); allow update: if sideUpdate(); }
@@ -94,10 +91,10 @@ service cloud.firestore {
     // Guests can GET one doc if they know the token. Nobody can list. Holds NO phone numbers.
     match /invitations/{token} {
       allow get: if true;
-      allow list: if isAdmin() && resource.data.side == mySide();
-      allow create: if isAdmin() && request.resource.data.side == mySide();
-      allow delete: if isAdmin() && (resource == null || resource.data.side == mySide());
-      allow update: if (isAdmin() && resource.data.side == mySide() && request.resource.data.side == mySide())
+      allow list: if isAdmin() && resource.data.owner == request.auth.uid;
+      allow create: if isAdmin() && request.resource.data.owner == request.auth.uid;
+      allow delete: if isAdmin() && (resource == null || resource.data.owner == request.auth.uid);
+      allow update: if (isAdmin() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid)
         // guests may only bump the "opened" counter by exactly 1
         || (request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['openCount', 'firstOpenedAt', 'lastOpenedAt'])
@@ -106,18 +103,19 @@ service cloud.firestore {
 
     // RSVP: doc id = the same token, so one guest can only ever have one response.
     match /rsvpResponses/{token} {
-      allow list: if isAdmin() && resource.data.side == mySide();
+      allow list: if isAdmin() && resource.data.owner == request.auth.uid;
       allow get: if true;               // so the guest can see their own earlier answer
-      allow delete: if isAdmin() && (resource == null || resource.data.side == mySide());
-      allow create, update: if (isAdmin() && request.resource.data.side == mySide()) || validRsvp(token);
+      allow delete: if isAdmin() && (resource == null || resource.data.owner == request.auth.uid);
+      allow create, update: if (isAdmin() && request.resource.data.owner == request.auth.uid) || validRsvp(token);
     }
 
     function validRsvp(token) {
       let inv = get(/databases/$(database)/documents/invitations/$(token)).data;
       let d = request.resource.data;
-      return d.keys().hasOnly(['guestId', 'status', 'attendees', 'side', 'message', 'updatedAt'])
+      return d.keys().hasOnly(['guestId', 'status', 'attendees', 'side', 'owner', 'message', 'updatedAt'])
         && d.guestId == inv.guestId
         && d.side == inv.get('side', 'groom')
+        && d.owner == inv.get('owner', '')
         && d.status in ['yes', 'no']
         && d.attendees is int
         && d.attendees >= 0

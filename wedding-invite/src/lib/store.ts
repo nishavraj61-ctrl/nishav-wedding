@@ -1,4 +1,4 @@
-import { asSide, setSide, type Side } from './side';
+import { asSide, setOwner, setSide, type Side } from './side';
 import { backendReady, firebaseApp } from './backend';
 import { DEFAULT_INVITATION } from './defaults';
 import { blobToDataUrl, resizeToJpeg } from './image';
@@ -154,6 +154,7 @@ export function subscribeAuth(onUser: (u: AdminUser | null) => void, onError: (e
     const push = () => {
       const side = readDemoSide();
       setSide(side);
+      setOwner('demo');
       onUser(readDemoAdmin() ? { email: 'demo@local', demo: true, side } : null);
     };
     push();
@@ -176,6 +177,7 @@ export function subscribeAuth(onUser: (u: AdminUser | null) => void, onError: (e
           // the admin's side is stored on their admins/<uid> record; no side there = the groom's side
           void fetchAdminSide(u.uid).then((side) => {
             setSide(side);
+            setOwner(u.uid);
             onUser({ email: u.email ?? '', demo: false, side });
           });
         },

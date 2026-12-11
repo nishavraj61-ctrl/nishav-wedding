@@ -1,6 +1,6 @@
 import { preview } from './preview';
 import { backendReady, firebaseApp } from './backend';
-import { asSide, getSide, type Side } from './side';
+import { asSide, getOwner, getSide, type Side } from './side';
 
 /**
  * RSVP data. One record per guest link: the document id is the link token, so a guest can
@@ -68,6 +68,7 @@ export interface RsvpInput {
   attendees: number;
   message: string;
   side?: Side; // from the guest's invitation (missing = groom side)
+  owner?: string; // from the guest's invitation: the admin who owns this guest
 }
 
 /** Creates or replaces this guest's single response. maxAttendees is also enforced by the Firestore rules. */
@@ -86,6 +87,7 @@ export async function saveRsvp(token: string, input: RsvpInput, maxAttendees: nu
     status: input.status,
     attendees,
     side: asSide(input.side),
+    owner: input.owner ?? '',
     message,
     updatedAt: serverTimestamp(),
   });
@@ -107,7 +109,7 @@ export function subscribeRsvps(onData: (m: Record<string, RsvpRecord>) => void, 
       const { collection, getFirestore, onSnapshot, query, where } = await import('firebase/firestore');
       if (cancelled) return;
       unsub = onSnapshot(
-        query(collection(getFirestore(firebaseApp()), 'rsvpResponses'), where('side', '==', getSide())),
+        query(collection(getFirestore(firebaseApp()), 'rsvpResponses'), where('owner', '==', getOwner())),
         (snap) => {
           const out: Record<string, RsvpRecord> = {};
           snap.docs.forEach((d) => (out[d.id] = clean(d.data(), String(d.data().guestId ?? ''))));
@@ -135,7 +137,7 @@ export function subscribeOpens(onData: (m: Record<string, number>) => void): () 
       const { collection, getFirestore, onSnapshot, query, where } = await import('firebase/firestore');
       if (cancelled) return;
       unsub = onSnapshot(
-        query(collection(getFirestore(firebaseApp()), 'invitations'), where('side', '==', getSide())),
+        query(collection(getFirestore(firebaseApp()), 'invitations'), where('owner', '==', getOwner())),
         (snap) => {
           const out: Record<string, number> = {};
           snap.docs.forEach((d) => (out[d.id] = Number(d.data().openCount) || 0));

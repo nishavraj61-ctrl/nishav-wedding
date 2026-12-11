@@ -17,4 +17,3 @@ dist/
 *.zip
 .env
 .env.local
-!/.github/

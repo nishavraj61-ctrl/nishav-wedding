@@ -20,6 +20,7 @@ export async function fetchInvitationDoc(token: string): Promise<InvitationDoc |
     salutationEn: String(d.salutationEn ?? ''),
     maxAttendees: Number(d.maxAttendees) >= 1 ? Number(d.maxAttendees) : 1,
     side: asSide(d.side),
+    owner: typeof d.owner === 'string' ? d.owner : '',
     openCount: Number(d.openCount) || 0,
     firstOpenedAt: d.firstOpenedAt,
   };

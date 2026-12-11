@@ -77,7 +77,7 @@ export default function Rsvp({ token, guest }: Props) {
     setBusy(true);
     setError('');
     try {
-      const rec = await saveRsvp(token, { guestId: guest.guestId, status, attendees, message, side: guest.side }, max);
+      const rec = await saveRsvp(token, { guestId: guest.guestId, status, attendees, message, side: guest.side, owner: guest.owner }, max);
       setSaved(rec);
       setEditing(false);
     } catch (err) {
