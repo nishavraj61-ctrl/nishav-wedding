@@ -7,7 +7,10 @@ const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d);
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const arr = <T,>(v: unknown, f: (x: Record<string, unknown>) => T): T[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object').map((x) => f(x as Record<string, unknown>)) : []);
 
-export interface Payment { id: string; date: string; amount: number; note: string }
+/** An earlier version of a payment, kept when it is corrected so nothing is ever lost. */
+export interface PaymentRevision { at: string; date: string; amount: number; method: string; note: string }
+/** New fields are optional: payments saved before this version keep working unchanged. */
+export interface Payment { id: string; date: string; amount: number; note: string; method?: string; voided?: boolean; voidedAt?: string; revisions?: PaymentRevision[] }
 export interface Expense { id: string; title: string; category: string; vendorId: string; amount: number; dueDate: string; notes: string; payments: Payment[] }
 export type VendorStatus = 'inquiry' | 'booked' | 'confirmed' | 'cancelled';
 export const VENDOR_STATUS: Record<VendorStatus, string> = { inquiry: 'सोधपुछ', booked: 'बुक गरिएको', confirmed: 'पक्का', cancelled: 'रद्द' };
@@ -20,7 +23,14 @@ export interface ShopItem { id: string; kind: ShopKind; title: string; qty: numb
 
 export const toExpense = (r: LocalRecord): Expense => ({
   id: r.id, title: str(r.data.title), category: str(r.data.category), vendorId: str(r.data.vendorId), amount: num(r.data.amount), dueDate: str(r.data.dueDate), notes: str(r.data.notes),
-  payments: arr(r.data.payments, (p) => ({ id: str(p.id, crypto.randomUUID()), date: str(p.date), amount: num(p.amount), note: str(p.note) })),
+  payments: arr(r.data.payments, (p) => {
+    const pay: Payment = { id: str(p.id, crypto.randomUUID()), date: str(p.date), amount: num(p.amount), note: str(p.note) };
+    if (typeof p.method === 'string' && p.method) pay.method = p.method;
+    if (p.voided === true) { pay.voided = true; pay.voidedAt = str(p.voidedAt); }
+    const revs = arr(p.revisions, (x) => ({ at: str(x.at), date: str(x.date), amount: num(x.amount), method: str(x.method), note: str(x.note) }));
+    if (revs.length) pay.revisions = revs;
+    return pay;
+  }),
 });
 export const toVendor = (r: LocalRecord): Vendor => ({
   id: r.id, name: str(r.data.name), service: str(r.data.service), phone: str(r.data.phone), notes: str(r.data.notes),

@@ -1,6 +1,8 @@
-import type { Expense, ShopItem, Vendor, WeddingEvent, BudgetCategory } from './records';
+import type { Expense, Payment, ShopItem, Vendor, WeddingEvent, BudgetCategory } from './records';
 
-export const paidOf = (e: Expense): number => e.payments.reduce((s, p) => s + p.amount, 0);
+/** Corrected-away ("voided") payments stay in the history but never count towards the total. */
+export const livePayments = (e: Expense): Payment[] => e.payments.filter((p) => !p.voided);
+export const paidOf = (e: Expense): number => livePayments(e).reduce((s, p) => s + p.amount, 0);
 export const remainingOf = (e: Expense): number => Math.max(0, e.amount - paidOf(e));
 
 export interface BudgetSummary {
@@ -64,4 +66,67 @@ export function preparationProgress(p: { guestsAnswered: number; guests: number;
   ].filter((x) => x.total > 0);
   const overallPct = parts.length ? Math.round((parts.reduce((s, x) => s + x.done / x.total, 0) / parts.length) * 100) : null;
   return { parts, overallPct };
+}
+
+export type ExpenseStatus = 'paid' | 'partial' | 'pending';
+export function statusOf(e: Expense): ExpenseStatus {
+  const paid = paidOf(e);
+  if (e.amount > 0 && paid >= e.amount) return 'paid';
+  return paid > 0 ? 'partial' : 'pending';
+}
+export const isOverdue = (e: Expense, today: string): boolean => Boolean(e.dueDate && e.dueDate < today && remainingOf(e) > 0);
+
+const addDays = (day: string, n: number): string => {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+export const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+
+/** Unpaid expenses falling due from today on, soonest first. */
+export function upcomingDue(expenses: Expense[], today: string, withinDays = 45): Expense[] {
+  const end = addDays(today, withinDays);
+  return expenses.filter((e) => e.dueDate && e.dueDate >= today && e.dueDate <= end && remainingOf(e) > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+export interface VendorRow { id: string; name: string; count: number; total: number; paid: number; remaining: number }
+/** One row per vendor that has expenses; expenses with no vendor are grouped under id ''. */
+export function byVendor(expenses: Expense[], vendors: { id: string; name: string }[]): VendorRow[] {
+  const rows = new Map<string, VendorRow>();
+  for (const e of expenses) {
+    const known = vendors.find((v) => v.id === e.vendorId);
+    const id = known ? known.id : '';
+    const r = rows.get(id) ?? { id, name: known?.name ?? '', count: 0, total: 0, paid: 0, remaining: 0 };
+    r.count += 1;
+    r.total += e.amount;
+    r.paid += Math.min(paidOf(e), e.amount);
+    r.remaining += remainingOf(e);
+    rows.set(id, r);
+  }
+  return Array.from(rows.values()).sort((a, b) => b.total - a.total);
+}
+
+/** Same day, amount and method as a payment already on this expense: probably a double tap or a repeat entry. */
+export const isDuplicatePayment = (e: Expense, p: { date: string; amount: number; method: string }): boolean =>
+  livePayments(e).some((x) => x.date === p.date && x.amount === p.amount && (x.method ?? '') === p.method);
+
+/** Corrects a payment. The old values are appended to its history, never overwritten. */
+export function correctPayment(e: Expense, id: string, next: { date: string; amount: number; method: string; note: string }, at: string): Expense {
+  return {
+    ...e,
+    payments: e.payments.map((p) => (p.id !== id ? p : { ...p, ...next, revisions: [...(p.revisions ?? []), { at, date: p.date, amount: p.amount, method: p.method ?? '', note: p.note }] })),
+  };
+}
+/** "Removing" a payment only voids it: the entry stays visible in the history and can be restored. */
+export function voidPayment(e: Expense, id: string, at: string): Expense {
+  return { ...e, payments: e.payments.map((p) => (p.id === id ? { ...p, voided: true, voidedAt: at } : p)) };
+}
+export function restorePayment(e: Expense, id: string): Expense {
+  return { ...e, payments: e.payments.map((p) => { if (p.id !== id) return p; const { voided: _v, voidedAt: _a, ...rest } = p; return rest; }) };
+}
+
+/** What a new expense looks like when an advance is paid at booking time. */
+export function newExpenseWithAdvance(base: Omit<Expense, 'payments'>, advance: { amount: number; date: string; method: string; note: string }): Expense {
+  const payments: Payment[] = advance.amount > 0 ? [{ id: crypto.randomUUID(), date: advance.date, amount: advance.amount, note: advance.note, ...(advance.method ? { method: advance.method } : {}) }] : [];
+  return { ...base, payments };
 }

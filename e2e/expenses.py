@@ -1,0 +1,82 @@
+"""Expenses redesign: advance at booking, partial payments, corrections, filters, overview. Needs `node serve.mjs` on :4173 after build-all."""
+import sys, re
+from playwright.sync_api import sync_playwright
+B='http://localhost:4173'; res=[]
+def ok(n,c,x=''): res.append(bool(c)); print(('PASS ' if c else 'FAIL ')+n,x)
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+    ctx.add_init_script("try{ if(!localStorage.getItem('__seed')){ localStorage.setItem('wedding_tracker_lang_v1','en'); localStorage.setItem('__seed','1'); } }catch(e){}")
+    pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.goto(B+'/manage/'); pg.click("text=Open demo"); pg.wait_for_timeout(800)
+    pg.click("button:has-text('Wedding Management')"); pg.wait_for_timeout(300)
+    pg.locator('nav').get_by_text('Expenses',exact=True).click(); pg.wait_for_timeout(500)
+    ok('two sub-tabs present',pg.locator("[data-testid=money-tab-overview]").count()==1 and pg.locator("[data-testid=money-tab-pay]").count()==1)
+    # set a budget on the overview tab
+    pg.locator("main input[type=number]").first.fill('500000'); pg.locator("main input[type=number]").first.blur(); pg.wait_for_timeout(400)
+    # ---- Tab B
+    pg.click("[data-testid=money-tab-pay]"); pg.wait_for_timeout(300)
+    pg.click("[data-testid=add-expense]"); pg.wait_for_timeout(300)
+    pg.select_option("[data-testid=x-vendor]",'__new'); pg.fill("[data-testid=x-newvendor]",'Studio Himal')
+    pg.fill("[data-testid=x-category]",'Photo'); pg.fill("[data-testid=x-title]",'Cameraman')
+    pg.fill("[data-testid=x-total]",'100000'); pg.fill("[data-testid=x-advance]",'10000'); pg.wait_for_timeout(200)
+    ok('remaining auto-calculates to 90,000 while typing','90,000' in pg.locator("[data-testid=x-remaining]").inner_text(),pg.locator("[data-testid=x-remaining]").inner_text())
+    pg.fill("[data-testid=x-advance]",'150000'); pg.click("[data-testid=x-save]"); pg.wait_for_timeout(300)
+    ok('advance above total is rejected',pg.locator("[role=alert]").count()>0 and pg.locator("[data-testid=expense-row]").count()==0)
+    pg.fill("[data-testid=x-advance]",'10000')
+    pg.locator("select[aria-label='Payment method']").first.select_option('cash')
+    pg.dblclick("[data-testid=x-save]"); pg.wait_for_timeout(700)   # double tap must create ONE expense
+    rows=pg.locator("[data-testid=expense-row]")
+    ok('double tap created exactly one expense',rows.count()==1,rows.count())
+    ok('saved message shows remaining 90,000','90,000' in pg.locator("[data-testid=saved-msg]").inner_text())
+    ok('status = Partially paid',pg.locator("[data-testid=status-chip]").first.inner_text()=='Partially paid',pg.locator("[data-testid=status-chip]").first.inner_text())
+    ok('row remaining 90,000 + opened with history of the advance','90,000' in pg.locator("[data-testid=row-remaining]").inner_text() and pg.locator("[data-testid=pay-line]").count()==1)
+    ok('advance recorded as a payment with method','Cash' in pg.locator("[data-testid=pay-line]").first.inner_text(),pg.locator("[data-testid=pay-line]").first.inner_text())
+    # duplicate expense warning
+    pg.click("[data-testid=add-expense]"); pg.select_option("[data-testid=x-vendor]",index=1)
+    pg.fill("[data-testid=x-title]",'cameraman'); pg.fill("[data-testid=x-total]",'100000'); pg.click("[data-testid=x-save]"); pg.wait_for_timeout(300)
+    ok('same expense again -> asks before duplicating',pg.get_by_text('already exists').count()>0 and pg.locator("[data-testid=expense-row]").count()==1)
+    pg.get_by_role('button',name='Cancel').first.click(); pg.click("[data-testid=add-expense]")   # close the form
+    # partial payments
+    pg.fill("[data-testid=pay-amount]",'40000'); pg.click("[data-testid=pay-add]"); pg.wait_for_timeout(400)
+    ok('second payment: remaining 50,000','50,000' in pg.locator("[data-testid=row-remaining]").inner_text(),pg.locator("[data-testid=row-remaining]").inner_text())
+    pg.fill("[data-testid=pay-amount]",'40000'); pg.click("[data-testid=pay-add]"); pg.wait_for_timeout(300)
+    ok('identical payment same day -> duplicate warning, not saved',pg.locator("[data-testid=pay-dup]").count()==1 and pg.locator("[data-testid=pay-line]").count()==2)
+    pg.get_by_role('button',name='Cancel').last.click()
+    # correct the first payment 10,000 -> 15,000 (history kept)
+    pg.locator("[data-testid=pay-line]").first.get_by_role('button',name='Correct payment').click()
+    pg.locator("li.space-y-2 input[type=number]").first.fill('15000'); pg.get_by_role('button',name='Save correction').click(); pg.wait_for_timeout(400)
+    ok('correction updates remaining to 45,000','45,000' in pg.locator("[data-testid=row-remaining]").inner_text(),pg.locator("[data-testid=row-remaining]").inner_text())
+    ok('correction history preserved (1 earlier version)',pg.get_by_text('Correction history (1)').count()==1)
+    # void second payment, then restore
+    pg.locator("[data-testid=pay-line]").nth(1).get_by_role('button',name='Void payment').click(); pg.wait_for_timeout(300)
+    ok('voided payment stays in history but leaves the totals','85,000' in pg.locator("[data-testid=row-remaining]").inner_text() and pg.locator("[data-testid=pay-line]").count()==2,pg.locator("[data-testid=row-remaining]").inner_text())
+    pg.get_by_role('button',name='Restore').click(); pg.wait_for_timeout(300)
+    ok('restore brings it back','45,000' in pg.locator("[data-testid=row-remaining]").inner_text())
+    # pay everything left
+    pg.get_by_role('button',name=re.compile('Pay all remaining')).click(); pg.click("[data-testid=pay-add]"); pg.wait_for_timeout(400)
+    ok('fully paid -> status Paid, remaining 0',pg.locator("[data-testid=status-chip]").first.inner_text()=='Paid' and re.search(r'\b0\b',pg.locator("[data-testid=row-remaining]").inner_text()) is not None,pg.locator("[data-testid=row-remaining]").inner_text())
+    # second expense unpaid + overdue
+    pg.click("[data-testid=add-expense]"); pg.fill("[data-testid=x-title]",'Hall booking'); pg.fill("[data-testid=x-category]",'Hall'); pg.fill("[data-testid=x-total]",'200000')
+    pg.locator("main input[type=date]").last.fill('2020-01-01'); pg.click("[data-testid=x-save]"); pg.wait_for_timeout(600)
+    ok('2 expenses now',pg.locator("[data-testid=expense-row]").count()==2)
+    pg.get_by_role('button',name=re.compile('^Overdue')).click(); pg.wait_for_timeout(300)
+    ok('Overdue filter shows only the late one',pg.locator("[data-testid=expense-row]").count()==1 and 'Hall booking' in pg.inner_text('main'))
+    pg.get_by_role('button',name=re.compile('^Paid')).click(); pg.wait_for_timeout(300)
+    ok('Paid filter shows the cameraman',pg.locator("[data-testid=expense-row]").count()==1 and 'Cameraman' in pg.inner_text('main'))
+    pg.get_by_role('button',name=re.compile('^All')).click(); pg.fill("input[type=search]",'studio'); pg.wait_for_timeout(300)
+    ok('search finds by vendor name',pg.locator("[data-testid=expense-row]").count()==1)
+    pg.fill("input[type=search]",'')
+    # ---- Tab A numbers
+    pg.click("[data-testid=money-tab-overview]"); pg.wait_for_timeout(500)
+    txt=pg.inner_text('main')
+    ok('overview: booked 300,000 / paid 100,000 / outstanding 200,000','3,00,000' in txt and '1,00,000' in txt and '2,00,000' in txt,txt[:260].replace('\n',' | '))
+    ok('overview: overdue listed and tappable',pg.locator("[data-testid=due-row]").count()==1)
+    ok('overview: vendor summary has Studio Himal','Studio Himal' in txt)
+    ow=pg.evaluate("document.documentElement.scrollWidth<=window.innerWidth")
+    ok('no horizontal scroll on phone width',ow)
+    pg.locator("[data-testid=due-row]").first.click(); pg.wait_for_timeout(500)
+    ok('tapping an overdue item jumps to that expense',pg.locator("[data-testid=expense-row]").count()>=1 and pg.get_by_text('Add a payment').count()==1)
+    ok('no page errors',not errs,errs)
+    b.close()
+print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)

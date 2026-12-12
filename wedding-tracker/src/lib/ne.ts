@@ -17,8 +17,10 @@ export const NE: Record<string, string> = {
   'Send Personalized Invitation': 'व्यक्तिगत निमन्त्रणा पठाउनुहोस्',
   'Wedding Information': 'विवाहको जानकारी',
   'Wedding Invitation': 'विवाह निमन्त्रणा',
+  'eSewa / Khalti': 'eSewa / Khalti',
+  Outstanding: 'बाँकी रकम',
   Invitation: 'निमन्त्रणा',
   'Link copy': 'Link copy',
-  Management: 'व्यवस्थापन',
+  Manage: 'व्यवस्थापन',
   'Wedding Management': 'विवाह व्यवस्थापन',
 };
