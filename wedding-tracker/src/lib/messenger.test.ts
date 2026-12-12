@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { messengerDeepLink } from './messenger';
+import { messengerNote, messengerStarted } from './messenger';
 
-describe('messengerDeepLink', () => {
-  it('carries the guest link, encoded, in the official share format', () => {
-    const link = 'https://nishav-wedding.web.app/invite/RamKhadkaAAAAAAA';
-    const u = messengerDeepLink(link);
-    expect(u.startsWith('fb-messenger://share/?link=')).toBe(true);
-    expect(decodeURIComponent(u.split('link=')[1])).toBe(link);
+describe('messenger outcome', () => {
+  it('cancelled or failed never counts as started', () => {
+    expect(messengerStarted({ result: 'cancelled', copied: true })).toBe(false);
+    expect(messengerStarted({ result: 'failed', copied: false })).toBe(false);
+    expect(messengerStarted({ result: 'shared', copied: true })).toBe(true);
+    expect(messengerStarted({ result: 'copied', copied: true })).toBe(true);
   });
-  it('keeps query strings intact', () => {
-    const link = 'https://x.app/invite/T?lang=ne&a=b';
-    expect(decodeURIComponent(messengerDeepLink(link).split('link=')[1])).toBe(link);
+  it('every outcome tells the person what to do and never claims it was sent', () => {
+    for (const result of ['shared', 'cancelled', 'opened', 'copied', 'failed'] as const) expect(messengerNote({ result, copied: true }).length).toBeGreaterThan(10);
+    expect(messengerNote({ result: 'shared', copied: true })).toContain('पठाइयो चिन्ह लगाउनुहोस्');
   });
 });

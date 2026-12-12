@@ -20,10 +20,10 @@ export function Card({ title, children, className = '' }: { title?: string; chil
   );
 }
 
-export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
+export function Stat({ label, value, sub, valueClass = 'text-2xl' }: { label: string; value: ReactNode; sub?: string; valueClass?: string }) {
   return (
     <div className="rounded-xl bg-ivory-100 px-3 py-3 text-center">
-      <p className="text-2xl font-semibold text-maroon-900">{value}</p>
+      <p className={`${valueClass} font-semibold text-maroon-900`}>{value}</p>
       <p className="text-xs text-maroon-900/70">{label}</p>
       {sub && <p className="text-[11px] text-maroon-900/50">{sub}</p>}
     </div>

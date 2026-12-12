@@ -40,13 +40,13 @@ export default function MoneyOverview({ budget, expenses, vendors, onOpen, budge
     <main className="mx-auto max-w-2xl space-y-4 px-4 pt-4">
       <Card>
         <div className="grid grid-cols-2 gap-2">
-          <Stat label={t('कुल बजेट')} value={rs(s.total)} />
-          <Stat label={t('जम्मा खर्च (तय)')} value={rs(s.spent)} sub={t('{n} वटा खर्च', { n: expenses.length })} />
-          <Stat label={t('तिरिसकेको')} value={rs(s.paid)} />
-          <Stat label={t('तिर्न बाँकी')} value={rs(s.pending)} sub={t('Outstanding')} />
-          <Stat label={s.overBudget ? t('बजेट नाघ्यो') : t('बजेटमा बाँकी')} value={rs(Math.abs(s.leftInBudget))} sub={s.total ? t('बजेट − तय खर्च') : undefined} />
+          <Stat valueClass="text-xl" label={t('कुल बजेट')} value={rs(s.total)} />
+          <Stat valueClass="text-xl" label={t('जम्मा खर्च (तय)')} value={rs(s.spent)} sub={t('{n} वटा खर्च', { n: expenses.length })} />
+          <Stat valueClass="text-xl" label={t('तिरिसकेको')} value={rs(s.paid)} />
+          <Stat valueClass="text-xl" label={t('तिर्न बाँकी')} value={rs(s.pending)} sub={t('Outstanding')} />
+          <Stat valueClass="text-xl" label={s.overBudget ? t('बजेट नाघ्यो') : t('बजेटमा बाँकी')} value={rs(Math.abs(s.leftInBudget))} sub={s.total ? t('बजेट − तय खर्च') : undefined} />
           <div className={`rounded-xl px-3 py-3 text-center ${s.overdue.length ? 'bg-crimson-600/10' : 'bg-ivory-100'}`}>
-            <p className={`text-2xl font-semibold ${s.overdue.length ? 'text-crimson-700' : 'text-maroon-900'}`}>{rs(overdueAmt)}</p>
+            <p className={`text-xl font-semibold ${s.overdue.length ? 'text-crimson-700' : 'text-maroon-900'}`}>{rs(overdueAmt)}</p>
             <p className="text-xs text-maroon-900/70">{t('म्याद नाघेको')}</p>
             <p className="text-[11px] text-maroon-900/50">{t('{n} वटा खर्च', { n: s.overdue.length })}</p>
           </div>

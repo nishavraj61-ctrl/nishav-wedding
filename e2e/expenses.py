@@ -38,11 +38,13 @@ with sync_playwright() as p:
     ok('same expense again -> asks before duplicating',pg.get_by_text('already exists').count()>0 and pg.locator("[data-testid=expense-row]").count()==1)
     pg.get_by_role('button',name='Cancel').first.click(); pg.click("[data-testid=add-expense]")   # close the form
     # partial payments
-    pg.fill("[data-testid=pay-amount]",'40000'); pg.click("[data-testid=pay-add]"); pg.wait_for_timeout(400)
+    pg.click("[data-testid=pay-open]"); pg.fill("[data-testid=pay-amount]",'40000'); pg.click("[data-testid=pay-add]"); pg.wait_for_timeout(400)
+    ok('payment form closes after saving',pg.locator("[data-testid=pay-form]").count()==0)
+    ok('card stays expanded with updated history',pg.locator("[data-testid=pay-line]").count()==2)
     ok('second payment: remaining 50,000','50,000' in pg.locator("[data-testid=row-remaining]").inner_text(),pg.locator("[data-testid=row-remaining]").inner_text())
-    pg.fill("[data-testid=pay-amount]",'40000'); pg.click("[data-testid=pay-add]"); pg.wait_for_timeout(300)
+    pg.click("[data-testid=pay-open]"); pg.fill("[data-testid=pay-amount]",'40000'); pg.click("[data-testid=pay-add]"); pg.wait_for_timeout(300)
     ok('identical payment same day -> duplicate warning, not saved',pg.locator("[data-testid=pay-dup]").count()==1 and pg.locator("[data-testid=pay-line]").count()==2)
-    pg.get_by_role('button',name='Cancel').last.click()
+    pg.get_by_role('button',name='Cancel').last.click(); pg.click("[data-testid=pay-close]")
     # correct the first payment 10,000 -> 15,000 (history kept)
     pg.locator("[data-testid=pay-line]").first.get_by_role('button',name='Correct payment').click()
     pg.locator("li.space-y-2 input[type=number]").first.fill('15000'); pg.get_by_role('button',name='Save correction').click(); pg.wait_for_timeout(400)
@@ -54,7 +56,7 @@ with sync_playwright() as p:
     pg.get_by_role('button',name='Restore').click(); pg.wait_for_timeout(300)
     ok('restore brings it back','45,000' in pg.locator("[data-testid=row-remaining]").inner_text())
     # pay everything left
-    pg.get_by_role('button',name=re.compile('Pay all remaining')).click(); pg.click("[data-testid=pay-add]"); pg.wait_for_timeout(400)
+    pg.click("[data-testid=pay-open]"); pg.get_by_role('button',name=re.compile('Pay all remaining')).click(); pg.click("[data-testid=pay-add]"); pg.wait_for_timeout(400)
     ok('fully paid -> status Paid, remaining 0',pg.locator("[data-testid=status-chip]").first.inner_text()=='Paid' and re.search(r'\b0\b',pg.locator("[data-testid=row-remaining]").inner_text()) is not None,pg.locator("[data-testid=row-remaining]").inner_text())
     # second expense unpaid + overdue
     pg.click("[data-testid=add-expense]"); pg.fill("[data-testid=x-title]",'Hall booking'); pg.fill("[data-testid=x-category]",'Hall'); pg.fill("[data-testid=x-total]",'200000')

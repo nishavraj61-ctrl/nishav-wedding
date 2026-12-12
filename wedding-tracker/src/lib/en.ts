@@ -1,5 +1,13 @@
 /** English text for every interface key (the key is the Nepali text). Checked by i18n.test.ts. */
 export const EN: Record<string, string> = {
+  "भुक्तानी सेभ गर्न सकिएन। लेखेको विवरण यहीँ छ; फेरि प्रयास गर्नुहोस्।": "Could not save the payment. Your entries are still here; please try again.",
+  "पूरा सन्देश तयार छ र copy पनि भयो। Messenger छानेर पाउने मान्छे छान्नुहोस्। सन्देश खाली देखिए paste गर्नुहोस्। पठाएपछि \"पठाइयो चिन्ह लगाउनुहोस्\" थिच्नुहोस्।": "The full message is ready and copied. Choose Messenger, then the person. If the message looks empty, paste it. After sending, tap \"Mark as sent\".",
+  "Messenger छानेर पाउने मान्छे छान्नुहोस्। पठाएपछि \"पठाइयो चिन्ह लगाउनुहोस्\" थिच्नुहोस्।": "Choose Messenger, then the person. After sending, tap \"Mark as sent\".",
+  "Share रद्द भयो। केही पठाइएको छैन।": "Share cancelled. Nothing was sent.",
+  "Messenger खुल्यो र पूरा सन्देश copy भयो। चाहिएको chat खोलेर paste गरी पठाउनुहोस्, अनि \"पठाइयो चिन्ह लगाउनुहोस्\" थिच्नुहोस्।": "Messenger opened and the full message is copied. Open the chat you want, paste it and send, then tap \"Mark as sent\".",
+  "पूरा सन्देश copy भयो। Messenger मा चाहिएको chat खोलेर paste गरी पठाउनुहोस्, अनि \"पठाइयो चिन्ह लगाउनुहोस्\" थिच्नुहोस्।": "The full message is copied. In Messenger open the chat you want, paste it and send, then tap \"Mark as sent\".",
+  "Copy गर्न सकिएन। माथिको सन्देश आफैँ select गरेर copy गर्नुहोस्।": "Could not copy. Please select and copy the message above yourself.",
+  "WhatsApp को जस्तै पूरा सन्देश नै जान्छ र copy पनि हुन्छ। कसलाई पठाउने Messenger भित्रै छान्नुहोस्। (Facebook ले website बाट सन्देश पहिले नै भर्न दिँदैन, त्यसैले share sheet वा paste प्रयोग हुन्छ।)": "The same full message as WhatsApp is shared and copied. Choose the recipient inside Messenger. (Facebook does not let a website pre-fill a message, so the share sheet or paste is used.)",
   "नगद": "Cash",
   "बैंक ट्रान्सफर": "Bank transfer",
   "चेक": "Cheque",

@@ -19,6 +19,8 @@ python3 e2e/premium.py | tee /tmp/e2e_premium.log | grep -E "FAIL" ; grep -q "^F
 for T in couple keepsake memories sides; do python3 e2e/$T.py /tmp/reg_$T | tee /tmp/e2e_$T.log | grep -E "FAIL|passed" ; { grep -q "^FAIL" /tmp/e2e_$T.log || ! grep -q "passed" /tmp/e2e_$T.log; } && FAIL=1; done
 python3 e2e/status_lists.py | tee /tmp/e2e_sl.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_sl.log || ! grep -q "passed" /tmp/e2e_sl.log; } && FAIL=1
 python3 e2e/expenses.py | tee /tmp/e2e_ex.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_ex.log || ! grep -q "passed" /tmp/e2e_ex.log; } && FAIL=1
+python3 e2e/expenses_ux.py | tee /tmp/e2e_exux.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_exux.log || ! grep -q "passed" /tmp/e2e_exux.log; } && FAIL=1
+python3 e2e/messenger.py | tee /tmp/e2e_msgr.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_msgr.log || ! grep -q "passed" /tmp/e2e_msgr.log; } && FAIL=1
 python3 e2e/swipe.py | tee /tmp/e2e_swipe.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_swipe.log || ! grep -q "passed" /tmp/e2e_swipe.log; } && FAIL=1
 kill $S1 $S2 2>/dev/null; pkill -f "vite preview --port 4190" 2>/dev/null
 

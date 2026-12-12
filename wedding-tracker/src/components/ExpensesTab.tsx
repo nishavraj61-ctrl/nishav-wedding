@@ -178,9 +178,9 @@ function PaymentLine({ p, e, write }: { p: Payment; e: Expense; write: (x: Expen
   );
 }
 
-function ExpenseRow({ e, categories, vendors, today, defaultOpen }: { e: Expense; categories: string[]; vendors: Vendor[]; today: string; defaultOpen: boolean }) {
+function ExpenseRow({ e, categories, vendors, today, open, onToggle, payOpen, onPayOpen }: { e: Expense; categories: string[]; vendors: Vendor[]; today: string; open: boolean; onToggle: () => void; payOpen: boolean; onPayOpen: (v: boolean) => void }) {
   const { saveRecord } = useApp();
-  const [open, setOpen] = useState(defaultOpen);
+  const [payErr, setPayErr] = useState('');
   const [amt, setAmt] = useState('');
   const [date, setDate] = useState(today);
   const [method, setMethod] = useState('');
@@ -190,7 +190,7 @@ function ExpenseRow({ e, categories, vendors, today, defaultOpen }: { e: Expense
   const [confirm, setConfirm] = useState(false);
   const busy = useRef(false);
   const ref = useRef<HTMLLIElement>(null);
-  useEffect(() => { if (defaultOpen) ref.current?.scrollIntoView({ block: 'center' }); }, [defaultOpen]);
+  useEffect(() => { if (open) ref.current?.scrollIntoView({ block: 'nearest' }); }, [open]);
   const write = (x: Expense) => saveRecord('expenses', x.id, toRecord(x));
   const rem = remainingOf(e);
   const paid = paidOf(e);
@@ -203,9 +203,14 @@ function ExpenseRow({ e, categories, vendors, today, defaultOpen }: { e: Expense
     if (!(a > 0) || busy.current) return;
     if (!force && isDuplicatePayment(e, { date, amount: a, method })) return setDup(true);
     busy.current = true;
+    setPayErr('');
     try {
       await write({ ...e, payments: [...e.payments, { id: crypto.randomUUID(), date, amount: a, note: note.trim(), ...(method ? { method } : {}) }] });
-      setAmt(''); setNote(''); setDup(false);
+      setAmt(''); setNote(''); setMethod(''); setDate(today); setDup(false);
+      onPayOpen(false); // saved: the form closes, the card stays open with the updated history
+    } catch (err) {
+      console.error(err);
+      setPayErr(t('भुक्तानी सेभ गर्न सकिएन। लेखेको विवरण यहीँ छ; फेरि प्रयास गर्नुहोस्।')); // the typed data stays
     } finally { busy.current = false; }
   };
 
@@ -219,7 +224,7 @@ function ExpenseRow({ e, categories, vendors, today, defaultOpen }: { e: Expense
 
   return (
     <li ref={ref} className="overflow-hidden rounded-2xl border border-gold-500/50 bg-white" data-testid="expense-row">
-      <button type="button" className="block w-full px-4 py-3 text-left" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button type="button" className="block w-full px-4 py-3 text-left" onClick={onToggle} aria-expanded={open}>
         <span className="flex items-start gap-2">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base font-semibold">{e.title}</span>
@@ -249,7 +254,10 @@ function ExpenseRow({ e, categories, vendors, today, defaultOpen }: { e: Expense
           </div>
 
           {rem > 0 || e.payments.length === 0 ? (
-            <div className="rounded-2xl border border-gold-500/40 bg-ivory-100 p-3">
+            !payOpen ? (
+              <button type="button" className={`${btnPrimary} !min-h-11 w-full !text-base`} onClick={() => onPayOpen(true)} data-testid="pay-open"><Plus className="h-5 w-5" aria-hidden="true" />{t('नयाँ भुक्तानी थप्नुहोस्')}</button>
+            ) : (
+            <div className="rounded-2xl border border-gold-500/40 bg-ivory-100 p-3" data-testid="pay-form">
               <h4 className="mb-2 font-semibold">{t('नयाँ भुक्तानी थप्नुहोस्')}</h4>
               <div className="grid grid-cols-2 gap-2">
                 <input className={inputCls} type="number" inputMode="numeric" placeholder={t('रकम')} aria-label={t('भुक्तानी रकम')} value={amt} onChange={(ev) => { setAmt(ev.target.value); setDup(false); }} data-testid="pay-amount" />
@@ -260,7 +268,9 @@ function ExpenseRow({ e, categories, vendors, today, defaultOpen }: { e: Expense
               <div className="mt-2 flex flex-wrap gap-2">
                 <button type="button" className={btnSmall} onClick={() => { setAmt(String(rem)); setDup(false); }} disabled={rem <= 0}>{t('बाँकी सबै ({amount})', { amount: rs(rem) })}</button>
                 <button type="button" className={`${btnPrimary} !min-h-10 !px-5 !text-sm`} disabled={!(Number(amt) > 0)} onClick={() => void addPayment()} data-testid="pay-add"><Plus className="h-4 w-4" aria-hidden="true" />{t('भुक्तानी थप्नुहोस्')}</button>
+                <button type="button" className={btnSmall} onClick={() => { setPayErr(''); setDup(false); onPayOpen(false); }} data-testid="pay-close">{t('रद्द')}</button>
               </div>
+              {payErr && <p className="mt-2 text-sm text-crimson-700" role="alert" data-testid="pay-err">{payErr}</p>}
               {Number(amt) > rem && rem > 0 && <p className="mt-2 text-sm text-crimson-700" role="status">{t('यो रकम बाँकीभन्दा {amount} बढी छ।', { amount: rs(Number(amt) - rem) })}</p>}
               {dup && (
                 <div className="mt-2 rounded-xl border border-gold-500 bg-gold-400/20 p-3" role="alert" data-testid="pay-dup">
@@ -269,6 +279,7 @@ function ExpenseRow({ e, categories, vendors, today, defaultOpen }: { e: Expense
                 </div>
               )}
             </div>
+            )
           ) : <p className="rounded-xl bg-green-100 px-3 py-2 text-sm text-green-800">{t('✓ पूरा तिरिसकियो')}</p>}
 
           {editing ? (
@@ -314,15 +325,21 @@ export default function ExpensesTab({ budget, expenses, vendors, focus, onFocuse
   const [cat, setCat] = useState('');
   const [msg, setMsg] = useState('');
   const [openId, setOpenId] = useState<string | null>(focus);
+  const [payId, setPayId] = useState<string | null>(null);
+  const toggle = (id: string) => { setPayId(null); setOpenId((cur) => (cur === id ? null : id)); }; // one card open at a time
   useEffect(() => { if (focus) { setOpenId(focus); onFocused(); } }, [focus, onFocused]);
 
+  // Keep each card where it is: saving a payment must not make the card jump to the end of the list.
+  const order = useRef(new Map<string, number>());
+  for (const e of expenses) if (!order.current.has(e.id)) order.current.set(e.id, order.current.size);
+  const pos = (e: Expense) => order.current.get(e.id) ?? 0;
   const categories = useMemo(() => Array.from(new Set([...budget.categories.map((c) => c.name.trim()), ...expenses.map((e) => e.category.trim())].filter(Boolean))), [budget, expenses]);
   const text = (e: Expense) => `${e.title} ${e.category} ${e.notes} ${vendors.find((v) => v.id === e.vendorId)?.name ?? ''}`.toLowerCase();
   const rows = expenses
     .filter((e) => !q.trim() || text(e).includes(q.trim().toLowerCase()))
     .filter((e) => !cat || e.category.trim() === cat)
     .filter((e) => filter === 'all' || (filter === 'overdue' ? isOverdue(e, today) : statusOf(e) === filter))
-    .sort((a, b) => (isOverdue(b, today) ? 1 : 0) - (isOverdue(a, today) ? 1 : 0) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
+    .sort((a, b) => (isOverdue(b, today) ? 1 : 0) - (isOverdue(a, today) ? 1 : 0) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || pos(a) - pos(b));
   const count = (f: Filter) => expenses.filter((e) => (f === 'all' ? true : f === 'overdue' ? isOverdue(e, today) : statusOf(e) === f)).length;
   const chips: { id: Filter; label: string }[] = [{ id: 'all', label: 'सबै' }, { id: 'pending', label: 'भुक्तानी बाँकी' }, { id: 'partial', label: 'आंशिक तिरेको' }, { id: 'paid', label: 'पूरा तिरियो' }, { id: 'overdue', label: 'म्याद नाघेको' }];
 
@@ -330,7 +347,7 @@ export default function ExpensesTab({ budget, expenses, vendors, focus, onFocuse
     <main className="mx-auto max-w-2xl space-y-3 px-4 pt-4">
       <button type="button" className={`${btnPrimary} w-full`} onClick={() => setAdding((a) => !a)} data-testid="add-expense"><Plus className="h-5 w-5" aria-hidden="true" />{t('नयाँ खर्च थप्नुहोस्')}</button>
       {msg && <p className="rounded-xl bg-green-100 px-3 py-2 text-green-800" role="status" data-testid="saved-msg">{msg}</p>}
-      {adding && <NewExpenseForm categories={categories} vendors={vendors} expenses={expenses} onDone={(id, remaining) => { setAdding(false); setQ(''); setFilter('all'); setCat(''); setOpenId(id); setMsg(t('खर्च थपियो। बाँकी {amount}', { amount: rs(remaining) })); }} />}
+      {adding && <NewExpenseForm categories={categories} vendors={vendors} expenses={expenses} onDone={(id, remaining) => { setAdding(false); setPayId(null); setQ(''); setFilter('all'); setCat(''); setOpenId(id); setMsg(t('खर्च थपियो। बाँकी {amount}', { amount: rs(remaining) })); }} />}
 
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-3.5 h-5 w-5 text-maroon-900/40" aria-hidden="true" />
@@ -351,7 +368,7 @@ export default function ExpensesTab({ budget, expenses, vendors, focus, onFocuse
       {expenses.length === 0 ? <p className="rounded-xl bg-white px-4 py-6 text-center text-maroon-900/65">{t('अहिले कुनै खर्च छैन।')}</p> : rows.length === 0 ? (
         <p className="rounded-xl bg-white px-4 py-6 text-center text-maroon-900/65"><RotateCcw className="mx-auto mb-1 h-5 w-5" aria-hidden="true" />{t('यो फिल्टरमा केही भेटिएन।')}</p>
       ) : (
-        <ul className="space-y-2">{rows.map((e) => <ExpenseRow key={e.id} e={e} categories={categories} vendors={vendors} today={today} defaultOpen={openId === e.id} />)}</ul>
+        <ul className="space-y-2">{rows.map((e) => <ExpenseRow key={e.id} e={e} categories={categories} vendors={vendors} today={today} open={openId === e.id} onToggle={() => toggle(e.id)} payOpen={payId === e.id && openId === e.id} onPayOpen={(v) => setPayId(v ? e.id : null)} />)}</ul>
       )}
     </main>
   );

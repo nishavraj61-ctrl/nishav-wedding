@@ -6,7 +6,7 @@ import { useApp } from '../lib/app';
 import { useLang } from '../lib/i18n';
 import { guestUrl, useCountryCode, useInviteBase } from '../lib/inviteApi';
 import { DEFAULT_TEMPLATES, fillTemplate, whatsappUrl } from '../lib/inviteMsg';
-import { shareViaMessenger } from '../lib/messenger';
+import { messengerNote, messengerStarted, shareViaMessenger } from '../lib/messenger';
 import { normaliseName, normalisePhone } from '../lib/names';
 import { toInviteState, useRecords, type InviteStatus } from '../lib/records';
 import type { Guest } from '../types';
@@ -59,9 +59,9 @@ export default function GuestStatusList({ kind, onBack }: { kind: ListKind; onBa
     void app.saveRecord('invitationStatus', g.id, { status: 'sent', shareCount: cur?.shareCount ?? 0, lastSharedAt: cur?.lastSharedAt ?? '', updateNoticeAt: cur?.updateNoticeAt ?? '' });
   };
   const messenger = async (g: Guest) => {
-    const r = await shareViaMessenger(guestUrl(base, g));
-    if (r === 'opened') noteShared(g);
-    setNote(r === 'opened' ? t('Messenger खुल्यो; त्यहाँ कसलाई पठाउने छान्नुहोस्। पठाएपछि "पठाइयो" थिच्नुहोस्।') : r === 'copied' ? t('Messenger खुलेन, त्यसैले link copy गरियो। Messenger खोलेर paste गर्नुहोस्।') : t('Link copy गर्न सकिएन। तलको link आफैँ copy गर्नुहोस्।'));
+    const o = await shareViaMessenger(message(g)); // the same message WhatsApp uses for this guest
+    if (messengerStarted(o)) noteShared(g);
+    setNote(t(messengerNote(o)));
   };
 
   return (

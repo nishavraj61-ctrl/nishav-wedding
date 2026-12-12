@@ -6,7 +6,7 @@ import { useApp } from '../lib/app';
 import { useLang, type Lang } from '../lib/i18n';
 import { downloadGuestCard, guestUrl, previewUrl, useCountryCode, useInviteBase } from '../lib/inviteApi';
 import { carryOver, checkLink, DEFAULT_TEMPLATES, fillTemplate, type MsgVars, whatsappUrl } from '../lib/inviteMsg';
-import { shareViaMessenger } from '../lib/messenger';
+import { messengerNote, messengerStarted, shareViaMessenger } from '../lib/messenger';
 import { buildSalutation, normaliseName, normalisePhone } from '../lib/names';
 import { INVITE_STATUSES, toInviteState, useRecords, type InviteState, type InviteStatus } from '../lib/records';
 import type { Guest } from '../types';
@@ -132,11 +132,12 @@ export default function SendView() {
     setMErr('');
   };
 
+  /** Messenger gets the very same message as WhatsApp (whatever is in the message box). Sharing started is activity only, never "sent". */
   const sendMessenger = async () => {
     if (!guest || !vars) return;
-    const r = await shareViaMessenger(vars.link);
-    if (r === 'opened') noteShared(guest); // activity only, never "sent"
-    setNote(r === 'opened' ? t('Messenger खुल्यो; त्यहाँ कसलाई पठाउने छान्नुहोस्। पठाएपछि "पठाइयो" थिच्नुहोस्।') : r === 'copied' ? t('Messenger खुलेन, त्यसैले link copy गरियो। Messenger खोलेर paste गर्नुहोस्।') : t('Link copy गर्न सकिएन। तलको link आफैँ copy गर्नुहोस्।'));
+    const o = await shareViaMessenger(text);
+    if (messengerStarted(o)) noteShared(guest);
+    setNote(t(messengerNote(o)));
   };
   const wa = guest && vars ? whatsappUrl(guest.phone, text, cc) : '#';
   const stat = (s: InviteStatus) => t(STATUS_LABEL[s]);
@@ -222,7 +223,7 @@ export default function SendView() {
                 <Send className="h-5 w-5" aria-hidden="true" />
                 {t('Messenger बाट पठाउनुहोस्')}
               </button>
-              <p className="text-center text-xs text-maroon-900/55">{t('Messenger मा पाहुनाको personal link जान्छ र कसलाई पठाउने तपाईंले Messenger भित्रै छान्नुहुन्छ। (Facebook ले सन्देशको अरू शब्द पहिले नै भर्न दिँदैन।)')}</p>
+              <p className="text-center text-xs text-maroon-900/55">{t('WhatsApp को जस्तै पूरा सन्देश नै जान्छ र copy पनि हुन्छ। कसलाई पठाउने Messenger भित्रै छान्नुहोस्। (Facebook ले website बाट सन्देश पहिले नै भर्न दिँदैन, त्यसैले share sheet वा paste प्रयोग हुन्छ।)')}</p>
               <CopyButton className={`${btnGhost} w-full`} text={text} label={t('Message Copy गर्नुहोस्')} doneLabel={t('Copy भयो ✓')} />
               <CopyButton className={`${btnGhost} w-full`} text={vars.link} label={t('Personal invitation link copy गर्नुहोस्')} doneLabel={t('Copy भयो ✓')} />
               <button type="button" className={`${btnGhost} w-full`} onClick={() => setShowPreview((v) => !v)}><Eye className="h-5 w-5" aria-hidden="true" />{showPreview ? t('Preview लुकाउनुहोस्') : t('Personalized invitation preview')}</button>
