@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useEdgeSwipeBack } from './hooks/useEdgeSwipeBack';
 import InvitationPage from './pages/InvitationPage';
 import InvitePage from './pages/InvitePage';
 import MemoriesPage from './pages/MemoriesPage';
@@ -7,7 +8,19 @@ import MemoriesPage from './pages/MemoriesPage';
 // The admin area is loaded only when /admin is opened, so guests download less.
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 
+/** Same as the browser Back button; inside /admin with no earlier page it goes up one level, elsewhere it stays put. */
+function useSwipeBack() {
+  const nav = useNavigate();
+  const { pathname } = useLocation();
+  useEdgeSwipeBack(() => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) nav(-1);
+    else if (/^\/admin\/.+/.test(pathname)) nav('/admin', { replace: true });
+  });
+}
+
 export default function App() {
+  useSwipeBack();
   return (
     <Routes>
       <Route path="/" element={<InvitationPage />} />

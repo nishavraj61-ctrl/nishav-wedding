@@ -23,7 +23,7 @@ with sync_playwright() as p:
         import base64; png=base64.b64decode(data); open(f'{OUT}/card_{L}.png','wb').write(png)
         ok(f'{L}: png signature',png[:4]==b'\x89PNG')
         dim=pg.evaluate("s=>new Promise(r=>{const i=new Image();i.onload=()=>r([i.naturalWidth,i.naturalHeight]);i.src=s})",src)
-        ok(f'{L}: 1080x2040',dim==[1080,2040],dim)
+        ok(f'{L}: width 1080, height >= 2040',dim[0]==1080 and dim[1]>=2040,dim)
         # three actions
         t=pg.inner_text('body')
         for w in (('PNG','PNG'),('JPG','JPG'),('WhatsApp','WhatsApp')): ok(f'{L}: {w[0]} action',w[0] in t)

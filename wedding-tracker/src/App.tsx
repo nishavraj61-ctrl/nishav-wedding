@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEdgeSwipeBack } from './lib/useEdgeSwipeBack';
 import { ArrowLeft, Eye, FileText, LayoutDashboard, MoreHorizontal, Palette, Send, Users, UsersRound, Wallet, BarChart3, type LucideIcon } from 'lucide-react';
 import { useApp } from './lib/app';
 import { useLang } from './lib/i18n';
@@ -71,6 +72,50 @@ export default function App() {
   const [iTab, setITab] = useState<InviteTab>('overview');
   const [mTab, setMTab] = useState<ManageTab>('home');
   const [sub, setSub] = useState<MoreTarget | null>(null);
+
+  // How deep the person is: 0 main screen, 1 a dashboard, 2 a tab, 3 a page inside "More".
+  const depth = dash === 'entry' ? 0 : 1 + (dash === 'invite' ? (iTab !== 'overview' ? 1 : 0) : (mTab !== 'home' ? 1 : 0) + (mTab === 'more' && sub ? 1 : 0));
+  const applyLevel = useCallback((lvl: number) => {
+    if (lvl <= 0) setDash('entry');
+    else if (lvl === 1) {
+      setITab('overview');
+      setMTab('home');
+      setSub(null);
+    } else if (lvl === 2) setSub(null);
+  }, []);
+  // The browser's Back button, the edge swipe and the in-app buttons all share one history, with no extra or looping entries.
+  const pushed = useRef(0);
+  useEffect(() => {
+    try {
+      window.history.replaceState({ lvl: 0 }, '');
+    } catch {
+      /* history blocked: in-app buttons still work */
+    }
+    const onPop = (e: PopStateEvent) => {
+      const lvl = (e.state as { lvl?: number } | null)?.lvl ?? 0;
+      pushed.current = lvl;
+      applyLevel(lvl);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [applyLevel]);
+  useEffect(() => {
+    try {
+      if (depth > pushed.current) {
+        for (let l = pushed.current + 1; l <= depth; l++) window.history.pushState({ lvl: l }, '');
+        pushed.current = depth;
+      } else if (depth < pushed.current) {
+        const back = pushed.current - depth;
+        pushed.current = depth;
+        window.history.go(-back);
+      }
+    } catch {
+      pushed.current = depth;
+    }
+  }, [depth]);
+  useEdgeSwipeBack(() => {
+    if (depth > 0) window.history.back();
+  });
   if (app.user === undefined) return <div className="min-h-screen bg-ivory-100" role="status" aria-label="Loading" />;
   if (app.user === null) return <Login onDone={() => window.location.reload()} />;
 

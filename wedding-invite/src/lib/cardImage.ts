@@ -45,27 +45,27 @@ async function loadCouple(): Promise<HTMLImageElement | null> {
   }
 }
 
-/** Draws a QR code (real, scannable) on a cream plate, centred at cx. */
-async function drawQr(ctx: Ctx, text: string, cx: number, top: number, size: number) {
+/** Draws a QR code (real, scannable) on an ivory plate with a wide quiet zone. Returns the plate size. */
+async function drawQr(ctx: Ctx, text: string, x0: number, centerY: number, target: number) {
   const QR = await import('qrcode');
   const qr = QR.create(text, { errorCorrectionLevel: 'M' });
   const n = qr.modules.size;
-  const pad = 22;
+  const cell = Math.max(4, Math.floor(target / n)); // whole pixels per module: crisp, no seams
+  const size = cell * n;
+  const pad = cell * 5; // quiet zone (spec asks for 4 modules)
   const plate = size + pad * 2;
-  const x0 = cx - plate / 2;
-  ctx.fillStyle = '#fff6dc';
+  const top = centerY - plate / 2;
+  ctx.fillStyle = '#fffaf0';
   ctx.beginPath();
-  if (typeof ctx.roundRect === 'function') ctx.roundRect(x0, top, plate, plate, 18);
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x0, top, plate, plate, 20);
   else ctx.rect(x0, top, plate, plate);
   ctx.fill();
   ctx.strokeStyle = '#d4a93f';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 4;
   ctx.stroke();
-  const cell = size / n;
-  ctx.fillStyle = '#4a0d0a';
+  ctx.fillStyle = '#2b0806';
   for (let r = 0; r < n; r++)
-    for (let c = 0; c < n; c++)
-      if (qr.modules.get(r, c)) ctx.fillRect(Math.round(x0 + pad + c * cell), Math.round(top + pad + r * cell), Math.ceil(cell), Math.ceil(cell));
+    for (let c = 0; c < n; c++) if (qr.modules.get(r, c)) ctx.fillRect(x0 + pad + c * cell, top + pad + r * cell, cell, cell);
   return plate;
 }
 
@@ -136,23 +136,9 @@ function corner(ctx: Ctx, x: number, y: number, sx: number, sy: number) {
   ctx.restore();
 }
 
-/** Draws the personalised card and returns a PNG. Everything shown comes from the invitation data. */
-export async function renderCardPng(data: InvitationData, salutation: string, h: CardHelpers, format: 'png' | 'jpg' = 'png'): Promise<Blob> {
-  const nameFam = `"${resolveFont(data.fonts.name).family}", "Cormorant Garamond", serif`;
-  const headFam = `"${resolveFont(data.fonts.heading).family}", "Cormorant Garamond", serif`;
-  const bodyFam = `"${resolveFont(data.fonts.body).family}", system-ui, sans-serif`;
-  try {
-    await Promise.all([nameFam, headFam, bodyFam].map((f) => document.fonts.load(`40px ${f}`, 'अकखग ABC')));
-  } catch {
-    /* draw with fallback fonts */
-  }
-
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('canvas-unavailable');
-
+/** Paints background, border, couple and all invitation text; returns where the text ends. */
+function paintTop(ctx: Ctx, H: number, data: InvitationData, salutation: string, h: CardHelpers, f: { nameFam: string; headFam: string; bodyFam: string }, couple: HTMLImageElement | null): { y: number; target: string } {
+  const { nameFam, headFam, bodyFam } = f;
   const bg = ctx.createRadialGradient(W / 2, 0, 50, W / 2, H * 0.4, H);
   bg.addColorStop(0, '#962016');
   bg.addColorStop(0.5, '#6b130e');
@@ -173,7 +159,6 @@ export async function renderCardPng(data: InvitationData, salutation: string, h:
   corner(ctx, W - 46, H - 46, -1, -1);
 
   // the couple (same artwork as the website), with a soft gold glow behind
-  const couple = await loadCouple();
   const glow = ctx.createRadialGradient(W / 2, 300, 20, W / 2, 300, 280);
   glow.addColorStop(0, 'rgba(240,210,122,0.35)');
   glow.addColorStop(1, 'rgba(240,210,122,0)');
@@ -233,28 +218,83 @@ export async function renderCardPng(data: InvitationData, salutation: string, h:
   const msg = h.t('तपाईंको उपस्थितिले हाम्रो खुसी पूर्ण हुनेछ।', 'Your presence will make our day complete.');
   y = drawText(ctx, msg, y + 34, { family: nameFam, size: 44, min: 28, fill: '#f0d27a', maxLines: 2, maxWidth: W - 300 });
 
-  // QR to the permanent wedding memories
   const target = h.memoriesUrl ?? `${window.location.origin}/memories`;
-  const qrTop = Math.min(y + 36, H - 400);
+  return { y, target };
+}
+
+const PANEL_H = 340; // Wedding Memories panel
+const MARGIN = 120; // from the last element to the bottom border
+
+/** Draws the personalised card and returns a PNG. Everything shown comes from the invitation data. */
+export async function renderCardPng(data: InvitationData, salutation: string, h: CardHelpers, format: 'png' | 'jpg' = 'png'): Promise<Blob> {
+  const nameFam = `"${resolveFont(data.fonts.name).family}", "Cormorant Garamond", serif`;
+  const headFam = `"${resolveFont(data.fonts.heading).family}", "Cormorant Garamond", serif`;
+  const bodyFam = `"${resolveFont(data.fonts.body).family}", system-ui, sans-serif`;
   try {
-    const plate = await drawQr(ctx, target, W / 2 - 250, qrTop, 190);
+    await Promise.all([nameFam, headFam, bodyFam].map((f) => document.fonts.load(`40px ${f}`, 'अकखग ABC')));
+  } catch {
+    /* draw with fallback fonts */
+  }
+  const couple = await loadCouple();
+  const contact = [data.contactName, data.contactPhone].filter(Boolean).join(' — ');
+  const fams = { nameFam, headFam, bodyFam };
+
+  const mk = (height: number) => {
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = height;
+    const x = c.getContext('2d');
+    if (!x) throw new Error('canvas-unavailable');
+    return { c, x };
+  };
+  // pass 1: measure how tall the invitation text really is (it varies with names, venue, language)
+  const probe = mk(4000);
+  const m = paintTop(probe.x, 4000, data, salutation, h, fams, couple);
+  // the Wedding Memories panel always gets its own band below the text, so nothing can overlap the QR code
+  const panelTop = Math.max(m.y + 56, 1560);
+  const contactH = contact ? 90 : 0;
+  const height = Math.max(H, panelTop + PANEL_H + contactH + MARGIN);
+
+  // pass 2: the real card at its final height
+  const { c: canvas, x: ctx } = mk(height);
+  paintTop(ctx, height, data, salutation, h, fams, couple);
+
+  // dedicated Wedding Memories section
+  const px = 110;
+  const pw = W - px * 2;
+  ctx.fillStyle = 'rgba(20,3,3,0.35)';
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(px, panelTop, pw, PANEL_H, 28);
+  else ctx.rect(px, panelTop, pw, PANEL_H);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(212,169,63,0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  try {
+    const plate = await drawQr(ctx, m.target, px + 40, panelTop + PANEL_H / 2, 230);
+    const tx = px + 40 + plate + 40;
+    const tw = px + pw - 36 - tx;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#fff6dc';
-    const tx = W / 2 - 250 + plate / 2 + 30;
-    ctx.font = `600 40px ${nameFam}`;
-    ctx.fillText(h.t('हाम्रो विवाहका सम्झना', 'Our Wedding Memories'), tx, qrTop + 80);
-    ctx.fillStyle = '#f3e6c4';
-    ctx.font = `400 30px ${bodyFam}`;
-    ctx.fillText(h.t('फोटो र भिडियो हेर्न स्क्यान गर्नुहोस्', 'Scan to see photos & videos'), tx, qrTop + 130);
-    ctx.fillStyle = '#d9bd72';
-    ctx.font = `400 26px ${bodyFam}`;
-    ctx.fillText(h.t('यो पेज सधैँ खुला रहनेछ', 'This page stays open forever'), tx, qrTop + 176);
+    ctx.textBaseline = 'alphabetic';
+    const block = [
+      { text: h.t('हाम्रो विवाहका सम्झना', 'Our Wedding Memories'), fam: nameFam, w: '600', size: 42, min: 28, fill: '#fff6dc', lines: 2 },
+      { text: h.t('फोटो र भिडियो हेर्न स्क्यान गर्नुहोस्', 'Scan to see photos & videos'), fam: bodyFam, w: '400', size: 30, min: 22, fill: '#f3e6c4', lines: 2 },
+      { text: h.t('यो पेज सधैँ खुला रहनेछ', 'This page stays open forever'), fam: bodyFam, w: '400', size: 26, min: 20, fill: '#d9bd72', lines: 2 },
+    ].map((b) => ({ b, f: fitLines(ctx, b.text, b.fam, b.w, b.size, b.min, tw, b.lines) }));
+    const gap = 16;
+    const total = block.reduce((acc, { f }) => acc + f.lines.length * f.size * 1.3, 0) + gap * (block.length - 1);
+    let ty = panelTop + (PANEL_H - total) / 2;
+    for (const { b, f } of block) {
+      ctx.font = `${b.w} ${f.size}px ${b.fam}`;
+      ctx.fillStyle = b.fill;
+      f.lines.forEach((l, i) => ctx.fillText(l, tx, ty + f.size + i * f.size * 1.3 - f.size * 0.1));
+      ty += f.lines.length * f.size * 1.3 + gap;
+    }
   } catch (err) {
     console.error(err);
   }
 
-  const contact = [data.contactName, data.contactPhone].filter(Boolean).join(' — ');
-  if (contact) drawText(ctx, contact, H - 190, { family: bodyFam, size: 30, min: 20, fill: '#d9bd72' });
+  if (contact) drawText(ctx, contact, panelTop + PANEL_H + 26, { family: bodyFam, size: 30, min: 20, fill: '#d9bd72' });
 
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('card-failed'))), format === 'jpg' ? 'image/jpeg' : 'image/png', 0.93));
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('card-failed'))), format === 'jpg' ? 'image/jpeg' : 'image/png', 0.95));
 }

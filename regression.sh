@@ -14,9 +14,10 @@ step "End-to-end (demo mode)"
 node serve.mjs >/tmp/serve.log 2>&1 & S1=$!
 ( cd wedding-invite && npx vite preview --port 4190 --strictPort >/tmp/preview.log 2>&1 ) & S2=$!
 sleep 3
-for L in ne en; do python3 e2e/three_guests.py $L | tee /tmp/e2e_$L.log | grep -E "FAIL|passed|PASS.*total" ; grep -q "^FAIL" /tmp/e2e_$L.log && FAIL=1; done
-python3 e2e/premium.py | tee /tmp/e2e_premium.log | grep -E "FAIL" ; grep -q "^FAIL" /tmp/e2e_premium.log && FAIL=1
-for T in couple keepsake memories sides; do python3 e2e/$T.py /tmp/reg_$T | tee /tmp/e2e_$T.log | grep -E "FAIL|passed" ; grep -q "^FAIL" /tmp/e2e_$T.log && FAIL=1; done
+for L in ne en; do python3 e2e/three_guests.py $L | tee /tmp/e2e_$L.log | grep -E "FAIL|passed|PASS.*total" ; { grep -q "^FAIL" /tmp/e2e_$L.log || ! grep -q "passed" /tmp/e2e_$L.log; } && FAIL=1; done
+python3 e2e/premium.py | tee /tmp/e2e_premium.log | grep -E "FAIL" ; grep -q "^FAIL" /tmp/e2e_premium.log && FAIL=1; grep -q "passed" /tmp/e2e_premium.log || FAIL=1
+for T in couple keepsake memories sides; do python3 e2e/$T.py /tmp/reg_$T | tee /tmp/e2e_$T.log | grep -E "FAIL|passed" ; { grep -q "^FAIL" /tmp/e2e_$T.log || ! grep -q "passed" /tmp/e2e_$T.log; } && FAIL=1; done
+python3 e2e/swipe.py | tee /tmp/e2e_swipe.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_swipe.log || ! grep -q "passed" /tmp/e2e_swipe.log; } && FAIL=1
 kill $S1 $S2 2>/dev/null; pkill -f "vite preview --port 4190" 2>/dev/null
 
 echo; [ $FAIL = 0 ] && echo "REGRESSION: ALL GREEN" || echo "REGRESSION: FAILURES (see above)"
