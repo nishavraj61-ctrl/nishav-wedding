@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Download, Eye, Loader2, MessageCircle, Plus, RotateCcw, Save, TriangleAlert } from 'lucide-react';
+import { Download, Eye, Loader2, MessageCircle, Plus, RotateCcw, Save, Send, TriangleAlert } from 'lucide-react';
 import { db } from '../lib/db';
 import { useApp } from '../lib/app';
 import { useLang, type Lang } from '../lib/i18n';
 import { downloadGuestCard, guestUrl, previewUrl, useCountryCode, useInviteBase } from '../lib/inviteApi';
 import { carryOver, checkLink, DEFAULT_TEMPLATES, fillTemplate, type MsgVars, whatsappUrl } from '../lib/inviteMsg';
+import { shareViaMessenger } from '../lib/messenger';
 import { buildSalutation, normaliseName, normalisePhone } from '../lib/names';
 import { INVITE_STATUSES, toInviteState, useRecords, type InviteState, type InviteStatus } from '../lib/records';
 import type { Guest } from '../types';
@@ -17,7 +18,7 @@ interface Draft { text: string; edited: boolean; vars: MsgVars; tpl: string }
 const STATUS_LABEL: Record<InviteStatus, string> = { not_sent: 'पठाइएको छैन', ready: 'तयार', sent: 'पठाइयो', pending: 'पर्खँदै' };
 const same = (a: MsgVars, b: MsgVars) => a.salutation === b.salutation && a.name === b.name && a.link === b.link;
 
-function varsFor(g: Guest, lang: Lang, base: string): MsgVars {
+export function varsFor(g: Guest, lang: Lang, base: string): MsgVars {
   const ne = g.salutationNe || g.nameNe || g.nameEn;
   const en = g.salutationEn || g.nameEn || g.nameNe;
   return { salutation: lang === 'ne' ? ne : en, name: lang === 'ne' ? g.nameNe || g.nameEn : g.nameEn || g.nameNe, link: guestUrl(base, g) };
@@ -131,6 +132,12 @@ export default function SendView() {
     setMErr('');
   };
 
+  const sendMessenger = async () => {
+    if (!guest || !vars) return;
+    const r = await shareViaMessenger(vars.link);
+    if (r === 'opened') noteShared(guest); // activity only, never "sent"
+    setNote(r === 'opened' ? t('Messenger खुल्यो; त्यहाँ कसलाई पठाउने छान्नुहोस्। पठाएपछि "पठाइयो" थिच्नुहोस्।') : r === 'copied' ? t('Messenger खुलेन, त्यसैले link copy गरियो। Messenger खोलेर paste गर्नुहोस्।') : t('Link copy गर्न सकिएन। तलको link आफैँ copy गर्नुहोस्।'));
+  };
   const wa = guest && vars ? whatsappUrl(guest.phone, text, cc) : '#';
   const stat = (s: InviteStatus) => t(STATUS_LABEL[s]);
 
@@ -211,6 +218,11 @@ export default function SendView() {
                 {t('WhatsApp बाट पठाउनुहोस्')}
               </a>
               <p className="text-center text-xs text-maroon-900/55">{guest.phone ? t('WhatsApp खुल्छ; पठाउन तपाईंले आफैँ थिच्नुपर्छ। आफैँ पठाइँदैन।') : t('यो पाहुनाको फोन छैन; WhatsApp ले कसलाई पठाउने भनेर सोध्छ।')}</p>
+              <button type="button" onClick={() => void sendMessenger()} className={`${btnPrimary} w-full !bg-blue-700 hover:!bg-blue-800`} data-testid="send-messenger">
+                <Send className="h-5 w-5" aria-hidden="true" />
+                {t('Messenger बाट पठाउनुहोस्')}
+              </button>
+              <p className="text-center text-xs text-maroon-900/55">{t('Messenger मा पाहुनाको personal link जान्छ र कसलाई पठाउने तपाईंले Messenger भित्रै छान्नुहुन्छ। (Facebook ले सन्देशको अरू शब्द पहिले नै भर्न दिँदैन।)')}</p>
               <CopyButton className={`${btnGhost} w-full`} text={text} label={t('Message Copy गर्नुहोस्')} doneLabel={t('Copy भयो ✓')} />
               <CopyButton className={`${btnGhost} w-full`} text={vars.link} label={t('Personal invitation link copy गर्नुहोस्')} doneLabel={t('Copy भयो ✓')} />
               <button type="button" className={`${btnGhost} w-full`} onClick={() => setShowPreview((v) => !v)}><Eye className="h-5 w-5" aria-hidden="true" />{showPreview ? t('Preview लुकाउनुहोस्') : t('Personalized invitation preview')}</button>

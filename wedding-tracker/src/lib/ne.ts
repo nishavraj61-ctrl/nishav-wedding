@@ -18,6 +18,7 @@ export const NE: Record<string, string> = {
   'Wedding Information': 'विवाहको जानकारी',
   'Wedding Invitation': 'विवाह निमन्त्रणा',
   Invitation: 'निमन्त्रणा',
+  'Link copy': 'Link copy',
   Management: 'व्यवस्थापन',
   'Wedding Management': 'विवाह व्यवस्थापन',
 };

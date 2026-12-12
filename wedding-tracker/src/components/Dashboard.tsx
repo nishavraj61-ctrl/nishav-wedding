@@ -1,3 +1,4 @@
+import type { ListKind } from './GuestStatusList';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BarChart3, CalendarDays, ClipboardCheck, ShoppingBag, Store, Users, UsersRound, Utensils, Wallet, type LucideIcon } from 'lucide-react';
 import { db } from '../lib/db';
@@ -22,7 +23,7 @@ const FEATURES: { label: string; icon: LucideIcon; tab: 'guests' | 'team' | 'mon
   { label: 'रिपोर्ट', icon: BarChart3, tab: 'more', sub: 'reports' },
 ];
 
-export default function Dashboard({ go }: { go: GoManage }) {
+export default function Dashboard({ go, goInvite }: { go: GoManage; goInvite: (l: ListKind) => void }) {
   const { t } = useLang();
   const data = useLiveQuery(async () => {
     const [guests, rsvps, attendance, opens] = await Promise.all([db.guests.toArray(), db.rsvps.toArray(), db.attendance.toArray(), db.opens.toArray()]);
@@ -71,7 +72,7 @@ export default function Dashboard({ go }: { go: GoManage }) {
         <Card title={t('निमन्त्रणा')}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Stat label={t('जम्मा निमन्त्रणा')} value={s.invitations} sub={t('{n} जनासम्म', { n: s.capacity })} />
-            <Stat label={t('link खोलेका')} value={s.opened === null ? '—' : s.opened} sub={s.opened === null ? t('Firebase पछि') : t('{n} ले खोलेनन्', { n: s.invitations - s.opened })} />
+            <button type="button" onClick={() => goInvite('notOpened')} className="rounded-xl text-left transition active:scale-[0.97]" aria-label={t('Link नखोलेका')}><Stat label={t('link खोलेका')} value={s.opened === null ? '—' : s.opened} sub={s.opened === null ? t('Firebase पछि') : t('{n} ले खोलेनन्', { n: s.invitations - s.opened })} /></button>
             <Stat label={t('आउँछन्')} value={s.yes} />
             <Stat label={t('आउँदैनन्')} value={s.declined} />
           </div>

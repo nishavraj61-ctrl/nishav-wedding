@@ -4,6 +4,8 @@ import { db } from '../lib/db';
 import { useLang } from '../lib/i18n';
 import { INVITE_STATUSES, toInviteState, useRecords } from '../lib/records';
 import { summarize } from '../lib/stats';
+import { useApp } from '../lib/app';
+import GuestStatusList, { type ListKind } from './GuestStatusList';
 import { Card, Header, Segmented, Stat } from './ui';
 
 const STATUS_LABEL = { not_sent: 'पठाइएको छैन', ready: 'तयार', sent: 'पठाइयो', pending: 'पर्खँदै' } as const;
@@ -20,12 +22,14 @@ function Bar({ label, n, total }: { label: string; n: number; total: number }) {
 }
 
 /** Invitation analytics, sending status and RSVP list. */
-export default function InviteOverview() {
+export default function InviteOverview({ list, setList }: { list: ListKind | null; setList: (l: ListKind | null) => void }) {
   const { t } = useLang();
+  const app = useApp();
   const data = useLiveQuery(async () => ({ guests: await db.guests.orderBy('createdAt').toArray(), rsvps: await db.rsvps.toArray(), opens: await db.opens.toArray(), att: await db.attendance.toArray() }), []);
   const states = useRecords('invitationStatus', toInviteState);
   const [filter, setFilter] = useState<Filter>('all');
   if (!data || !states) return null;
+  if (list) return <GuestStatusList kind={list} onBack={() => setList(null)} />;
   const { guests, rsvps, opens, att } = data;
 
   const openBy = new Map(opens.map((o) => [o.token, o.count]));
@@ -51,21 +55,38 @@ export default function InviteOverview() {
     <>
       <Header title={t('Invitation Overview')} sub={t('पठाएको, खोलेको र जवाफको अवस्था')} />
       <main className="mx-auto max-w-2xl space-y-4 px-4 pt-4">
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => setList('notSent')} className="rounded-2xl border-2 border-crimson-700/50 bg-white p-3 text-center shadow-sm transition active:scale-[0.97]" data-testid="card-not-sent">
+            <span className="block text-3xl font-semibold text-crimson-700">{total - counts.sent}</span>
+            <span className="block text-sm font-medium">{t('पठाइयो चिन्ह नलागेका')}</span>
+            <span className="block text-xs text-maroon-900/60">Not Sent · {t('सूची हेर्नुहोस्')} ›</span>
+          </button>
+          {opens.length > 0 || app.cloudMode ? (
+            <button type="button" onClick={() => setList('notOpened')} className="rounded-2xl border-2 border-gold-500 bg-white p-3 text-center shadow-sm transition active:scale-[0.97]" data-testid="card-not-opened">
+              <span className="block text-3xl font-semibold text-maroon-900">{total - uniqueOpened}</span>
+              <span className="block text-sm font-medium">{t('Link नखोलेका')}</span>
+              <span className="block text-xs text-maroon-900/60">Not Opened · {t('सूची हेर्नुहोस्')} ›</span>
+            </button>
+          ) : (
+            <div className="rounded-2xl border border-gold-500/40 bg-ivory-100 p-3 text-center text-sm text-maroon-900/65">{t('Link खोलेको गन्ती Firebase जोडेपछि मात्र आउँछ।')}</div>
+          )}
+        </div>
+
         <Card title={t('पठाउने स्थिति')}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {INVITE_STATUSES.map((s) => <Stat key={s} label={t(STATUS_LABEL[s])} value={counts[s]} />)}
+            {INVITE_STATUSES.map((s) => <button key={s} type="button" onClick={() => setList(s)} aria-label={`${t(STATUS_LABEL[s])}: ${counts[s]}`} className="rounded-xl text-left transition active:scale-[0.97]"><Stat label={t(STATUS_LABEL[s])} value={counts[s]} /></button>)}
           </div>
           <p className="mt-2 text-sm text-maroon-900/60">{t('स्थिति तपाईंले आफैँ राख्नुहुन्छ। WhatsApp खोल्नु = पठाइयो भन्ने होइन।')}</p>
         </Card>
 
         <Card title={t('Invitation Analytics')}>
-          {opens.length === 0 ? (
+          {opens.length === 0 && !app.cloudMode ? (
             <p className="text-maroon-900/65">{t('Link खोलेको गन्ती Firebase जोडेपछि मात्र आउँछ।')}</p>
           ) : (
             <div className="grid grid-cols-3 gap-2">
               <Stat label={t('जम्मा खोलिएको (views)')} value={totalOpens} />
               <Stat label={t('फरक पाहुना (unique)')} value={uniqueOpened} />
-              <Stat label={t('नखोलेका')} value={total - uniqueOpened} />
+              <button type="button" onClick={() => setList('notOpened')} className="rounded-xl text-left"><Stat label={t('नखोलेका')} value={total - uniqueOpened} /></button>
             </div>
           )}
           <ul className="mt-3 space-y-3">

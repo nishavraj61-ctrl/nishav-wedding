@@ -13,6 +13,7 @@ import EventsView from './components/EventsView';
 import GuestsView from './components/GuestsView';
 import InfoView from './components/InfoView';
 import InviteOverview from './components/InviteOverview';
+import type { ListKind } from './components/GuestStatusList';
 import Login from './components/Login';
 import MoneyView from './components/MoneyView';
 import MoreView from './components/MoreView';
@@ -72,16 +73,21 @@ export default function App() {
   const [iTab, setITab] = useState<InviteTab>('overview');
   const [mTab, setMTab] = useState<ManageTab>('home');
   const [sub, setSub] = useState<MoreTarget | null>(null);
+  const [list, setList] = useState<ListKind | null>(null);
 
   // How deep the person is: 0 main screen, 1 a dashboard, 2 a tab, 3 a page inside "More".
-  const depth = dash === 'entry' ? 0 : 1 + (dash === 'invite' ? (iTab !== 'overview' ? 1 : 0) : (mTab !== 'home' ? 1 : 0) + (mTab === 'more' && sub ? 1 : 0));
+  const depth = dash === 'entry' ? 0 : 1 + (dash === 'invite' ? (iTab !== 'overview' ? 1 : 0) + (iTab === 'overview' && list ? 1 : 0) : (mTab !== 'home' ? 1 : 0) + (mTab === 'more' && sub ? 1 : 0));
   const applyLevel = useCallback((lvl: number) => {
     if (lvl <= 0) setDash('entry');
     else if (lvl === 1) {
       setITab('overview');
       setMTab('home');
       setSub(null);
-    } else if (lvl === 2) setSub(null);
+      setList(null);
+    } else if (lvl === 2) {
+      setSub(null);
+      setList(null);
+    }
   }, []);
   // The browser's Back button, the edge swipe and the in-app buttons all share one history, with no extra or looping entries.
   const pushed = useRef(0);
@@ -134,19 +140,19 @@ export default function App() {
 
       {dash === 'invite' && (
         <>
-          {iTab === 'overview' && <InviteOverview />}
+          {iTab === 'overview' && <InviteOverview list={list} setList={setList} />}
           {iTab === 'guests' && <GuestsView />}
           {iTab === 'send' && <SendView />}
           {iTab === 'info' && <InfoView onDesign={() => setITab('design')} />}
           {iTab === 'preview' && <PreviewView />}
           {iTab === 'design' && <DesignView />}
-          <BottomNav tabs={INVITE_TABS} current={iTab} onPick={setITab} />
+          <BottomNav tabs={INVITE_TABS} current={iTab} onPick={(x) => { setITab(x); setList(null); }} />
         </>
       )}
 
       {dash === 'manage' && (
         <>
-          {mTab === 'home' && <Dashboard go={goManage} />}
+          {mTab === 'home' && <Dashboard go={goManage} goInvite={(l) => { setList(l); setITab('overview'); setDash('invite'); }} />}
           {mTab === 'team' && <TeamView />}
           {mTab === 'guests' && <GuestsView />}
           {mTab === 'money' && <MoneyView />}
