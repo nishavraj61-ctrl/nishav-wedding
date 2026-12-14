@@ -16,7 +16,7 @@ export interface CardHelpers {
 }
 
 /** Rasterises the still bride & groom artwork (same SVG as the website) so it can be drawn on the canvas. */
-async function loadCouple(): Promise<HTMLImageElement | null> {
+export async function loadCouple(): Promise<HTMLImageElement | null> {
   try {
     const [{ renderToStaticMarkup }, { createElement }, mod] = await Promise.all([
       import('react-dom/server'),

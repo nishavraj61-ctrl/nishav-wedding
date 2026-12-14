@@ -1,26 +1,14 @@
+import TraditionalPage from '../components/public/TraditionalPage';
 import CoupleLoader from '../components/public/couple/CoupleLoader';
-import OurCouple from '../components/public/couple/OurCouple';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useInvitation } from '../hooks/useInvitation';
 import { fontVars, loadFonts } from '../lib/fonts';
 import { useLang } from '../lib/lang';
-import Blessings from '../components/public/Blessings';
-import Countdown from '../components/public/Countdown';
-import DhakaBand from '../components/public/DhakaBand';
 import Petals from '../components/public/Petals';
-import Couple from '../components/public/Couple';
-import Details from '../components/public/Details';
-import Footer from '../components/public/Footer';
-import Hero from '../components/public/Hero';
 import LangSwitcher from '../components/public/LangSwitcher';
-import RoyalCard from '../components/public/RoyalCard';
 import MusicPlayer from '../components/public/MusicPlayer';
-import Gallery from '../components/public/Gallery';
 import { useMedia } from '../hooks/useMedia';
 import Opening from '../components/public/Opening';
-import Rsvp from '../components/public/Rsvp';
-import MemoriesTeaser from '../components/public/MemoriesTeaser';
-import CardDownload from '../components/public/CardDownload';
 import { preview } from '../lib/preview';
 import type { InvitationDoc } from '../types/guest';
 import { visibleEvents } from '../lib/side';
@@ -47,7 +35,7 @@ export default function InvitationPage({ guest, token }: { guest?: InvitationDoc
   const media = useMedia();
   const { t, nm } = useLang();
   const [opened, setOpened] = useState(wasOpened);
-  const [started, setStarted] = useState(wasOpened);
+  const [, setStarted] = useState(wasOpened);
   const [petals, setPetals] = useState(false);
   const petalTimer = useRef<number>(0);
 
@@ -108,24 +96,7 @@ export default function InvitationPage({ guest, token }: { guest?: InvitationDoc
           <Petals count={34} seed={11} fall="112vh" />
         </div>
       )}
-      <main>
-        <RoyalCard data={data} started={started} guestGreeting={greeting} />
-        <DhakaBand />
-        <Hero data={data} started={started} compact />
-        <DhakaBand />
-        <Blessings data={data} />
-        <Couple data={data} />
-        <OurCouple />
-        <Gallery gallery={media.gallery} />
-        <DhakaBand />
-        <Details data={data} />
-        <Countdown data={data} />
-        {guest && greeting && <CardDownload data={data} salutation={greeting} />}
-        <Rsvp token={token} guest={guest} />
-        <MemoriesTeaser token={token} />
-      </main>
-      <DhakaBand />
-      <Footer data={data} />
+      <TraditionalPage data={data} guest={guest} token={token} greeting={greeting} />
     </div>
   );
 }

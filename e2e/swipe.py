@@ -59,6 +59,8 @@ with sync_playwright() as p:
     url0=pg2.url
     swipe(pg2,cdp2,6,400,200,405)
     ok('invite: first page, swipe stays (no history)',pg2.url==url0)
+    pg2.evaluate("sessionStorage.setItem('wedding_opened_v1','1')"); pg2.goto(B+'/invite/RamKhadkaAAAAAAA'); pg2.wait_for_timeout(1500); url0=pg2.url
+    pg2.click('[data-testid=open-rsvp]'); pg2.wait_for_timeout(400)
     pg2.evaluate("document.querySelector('a[href*=\"memories\"]').click()"); pg2.wait_for_timeout(800)
     ok('invite: moved to memories',  '/memories' in pg2.url,pg2.url)
     swipe(pg2,cdp2,6,400,200,405)

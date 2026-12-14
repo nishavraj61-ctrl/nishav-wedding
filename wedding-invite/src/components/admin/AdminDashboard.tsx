@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, Camera, Check, Copy, ExternalLink, Heart, ImagePlus, Loader2, LogOut, MessageSquareText, Phone, Sparkles, Type, Users, X } from 'lucide-react';
+import { Calendar, Camera, Crown, ScrollText, Check, Copy, ExternalLink, Heart, ImagePlus, Loader2, LogOut, MessageSquareText, Phone, Sparkles, Type, Users, X } from 'lucide-react';
 import { backendReady } from '../../lib/backend';
 import { prepareForSave } from '../../lib/adminSave';
 import { FONT_OPTIONS, loadFonts } from '../../lib/fonts';
@@ -13,6 +13,7 @@ import BlessingsEditor from './BlessingsEditor';
 import EventsEditor from './EventsEditor';
 import FontsEditor from './FontsEditor';
 import PhotoField from './PhotoField';
+import { DesignEditor, FamilyEditor } from './TraditionalEditor';
 import { BiField, btnGhost, btnPrimary, Section, TextField, Toast, type ToastState } from './ui';
 
 /** Compare two invitations ignoring key order. */
@@ -208,6 +209,14 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
           <BiField id="bride" label="वधूको नाम" ne={draft.brideNe} en={draft.brideEn} onNe={(v) => update({ brideNe: v })} onEn={(v) => update({ brideEn: v })} />
           <BiField id="gfam" label="वरको परिवार" hint="जस्तै: पिता-माताको नाम। ऐच्छिक।" ne={draft.groomFamilyNe} en={draft.groomFamilyEn} onNe={(v) => update({ groomFamilyNe: v })} onEn={(v) => update({ groomFamilyEn: v })} multiline rows={3} />
           <BiField id="bfam" label="वधूको परिवार" hint="ऐच्छिक।" ne={draft.brideFamilyNe} en={draft.brideFamilyEn} onNe={(v) => update({ brideFamilyNe: v })} onEn={(v) => update({ brideFamilyEn: v })} multiline rows={3} />
+        </Section>
+
+        <Section title="निमन्त्रणा व्यवस्थापन → जानकारी → पारिवारिक विवरण" hint="वर-वधू पक्षको परिवार, कार्यक्रम र निमन्त्रणा पाठ (सबै ऐच्छिक)" icon={ScrollText}>
+          <FamilyEditor value={draft.traditionalInvitation} onChange={(traditionalInvitation) => update({ traditionalInvitation })} />
+        </Section>
+
+        <Section title="निमन्त्रणा व्यवस्थापन → डिजाइन → परम्परागत निमन्त्रणा पत्र" hint="रङ्ग, फन्ट, सजावट र प्रिभ्यू" icon={Crown}>
+          <DesignEditor value={draft.traditionalInvitation} data={draft} onChange={(traditionalInvitation) => update({ traditionalInvitation })} />
         </Section>
 
         <Section title="फोटो" hint="जोडीको फोटो र व्यक्तिगत फोटो" icon={Camera}>

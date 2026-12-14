@@ -40,3 +40,18 @@ describe('mergeInvitation (backward compatible reader)', () => {
     expect(JSON.stringify(DEFAULT_INVITATION)).toBe(before);
   });
 });
+
+describe('traditionalInvitation (new field, backward compatible)', () => {
+  it('old document without it gets a complete empty value', () => {
+    const m = mergeInvitation({ groomNe: 'क' });
+    expect(m.traditionalInvitation.groom.fatherStatus).toBe('alive');
+    expect(m.traditionalInvitation.design.preset).toBe('red-gold');
+    expect(m.groomNe).toBe('क');
+  });
+  it('wrong types are ignored, valid values kept, sizes clamped', () => {
+    const m = mergeInvitation({ traditionalInvitation: { groom: { name: 'ख', fatherStatus: 'late' }, bride: 5, design: { preset: 'royal-maroon', titleSize: 99, bgColor: 'red' } } });
+    expect(m.traditionalInvitation.groom).toMatchObject({ name: 'ख', fatherStatus: 'late' });
+    expect(m.traditionalInvitation.bride.name).toBe('');
+    expect(m.traditionalInvitation.design).toMatchObject({ preset: 'royal-maroon', titleSize: 1.4, bgColor: '' });
+  });
+});

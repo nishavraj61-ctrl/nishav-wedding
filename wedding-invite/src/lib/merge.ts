@@ -1,5 +1,6 @@
 import { asEventSide } from './side';
 import { DEFAULT_INVITATION } from './defaults';
+import { mergeTraditional } from './traditional';
 import type { Blessing, EventInfo, InvitationData } from '../types/invitation';
 
 type Obj = Record<string, unknown>;
@@ -125,5 +126,6 @@ export function mergeInvitation(raw: unknown): InvitationData {
       heading: str(fonts.heading, d.fonts.heading),
       body: str(fonts.body, d.fonts.body),
     },
+    traditionalInvitation: mergeTraditional(o.traditionalInvitation),
   };
 }

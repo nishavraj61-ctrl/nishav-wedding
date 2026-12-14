@@ -1,4 +1,5 @@
 import type { InvitationData } from '../types/invitation';
+import { emptyTraditional } from './traditional';
 
 /**
  * Starting content (placeholders). Once Firebase is connected, the real values
@@ -84,4 +85,5 @@ export const DEFAULT_INVITATION: InvitationData = {
   contactPhone: '',
   photos: { couple: '', groom: '', bride: '' },
   fonts: { name: 'tiro', heading: 'tiro', body: 'mukta' },
+  traditionalInvitation: emptyTraditional(),
 };

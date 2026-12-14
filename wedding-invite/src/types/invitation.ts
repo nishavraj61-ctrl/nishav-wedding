@@ -70,4 +70,54 @@ export interface InvitationData {
   contactPhone: string;
   photos: InvitationPhotos;
   fonts: InvitationFonts;
+  /** Traditional Nepali card data. Optional in old documents; mergeInvitation always fills it. */
+  traditionalInvitation: TraditionalInvitation;
+}
+
+/** One side of the family (groom's or bride's). Every field is optional; Nepali only. */
+export interface FamilySide {
+  name: string; // वर / वधूको नाम
+  fatherName: string;
+  fatherStatus: 'alive' | 'late'; // जीवित / स्वर्गीय
+  motherName: string;
+  address: string; // पारिवारिक ठेगाना
+  extra: string; // थप परिचय (ऐच्छिक)
+}
+
+export interface TraditionalDetails {
+  weddingDate: string; // वि.सं. मिति, e.g. "वैशाख २६, २०८४"
+  weddingDateAd: string; // ई.सं. मिति (typed separately, never converted)
+  weekday: string;
+  time: string;
+  venue: string;
+  venueAddress: string;
+  receptionDate: string;
+  receptionTime: string;
+  receptionVenue: string;
+  contact: string;
+  other: string;
+}
+
+export interface TraditionalDesign {
+  preset: 'red-gold' | 'royal-maroon';
+  bgColor: string; // '' = preset default
+  borderColor: string;
+  showOrnaments: boolean;
+  showGanesh: boolean;
+  showCouple: boolean;
+  fontId: string;
+  titleSize: number; // 0.7 - 1.4 multiplier
+  bodySize: number;
+  letterSpacing: number; // px
+  paragraphSpacing: number; // multiplier
+  numerals: 'nepali' | 'latin';
+}
+
+/** Stored inside invitation/main as `traditionalInvitation`. All parts optional / backward compatible. */
+export interface TraditionalInvitation {
+  groom: FamilySide;
+  bride: FamilySide;
+  details: TraditionalDetails;
+  invitationMessage: string; // empty = generated default text
+  design: TraditionalDesign;
 }
