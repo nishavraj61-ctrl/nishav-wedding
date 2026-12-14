@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import { categoryTitleEn } from '../../../lib/family';
 import { loadFonts, resolveFont } from '../../../lib/fonts';
 import { PRESETS, familyParts, familyPartsEn } from '../../../lib/traditional';
 import { customBlocks, effective, fillTemplate } from '../../../lib/cardText';
 import type { BlockSlot } from '../../../types/invitation';
-import { TYPING, graphemes, prefersReducedMotion, useTypewriter } from '../../../hooks/useTypewriter';
+import { graphemes } from '../../../hooks/useTypewriter';
 import type { Lang } from '../../../lib/lang';
 import type { InvitationData } from '../../../types/invitation';
 import { Corner, Divider, Heart, Kalash, Lotus, Profile } from './art';
@@ -28,14 +28,18 @@ interface Props {
   className?: string;
 }
 
-const PLAYED_KEY = 'wedding_typed_v1';
-const playedBefore = () => {
-  try {
-    return sessionStorage.getItem(PLAYED_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
+
+/** Decorative-only motion: a slow gold glow on the borders and ornaments + a one-time fade-in of the ornaments. Text never animates. */
+const ANIM_CSS = `
+@keyframes tcGlow { 0%,100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 2.2cqw 0.2cqw color-mix(in srgb, var(--tc-gold) 55%, transparent); } }
+@keyframes tcOrn { 0%,100% { filter: drop-shadow(0 0 0 transparent); opacity: .92; } 50% { filter: drop-shadow(0 0 1.1cqw color-mix(in srgb, var(--tc-gold) 80%, transparent)); opacity: 1; } }
+@keyframes tcIn { from { opacity: 0; } to { opacity: 1; } }
+[data-tc-anim="on"] .tc-frame { animation: tcGlow 6s ease-in-out infinite; }
+[data-tc-anim="on"] .tc-orn { animation: tcIn 1.4s ease-out both, tcOrn 6s ease-in-out 1.4s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  [data-tc-anim] .tc-frame, [data-tc-anim] .tc-orn { animation: none !important; }
+}
+`;
 
 /** Words/spaces with a gold flag for the names, so the names can be bold gold while typing. */
 function tokens(text: string, names: string[]): { t: string; gold: boolean }[] {
@@ -53,43 +57,20 @@ function tokens(text: string, names: string[]): { t: string; gold: boolean }[] {
   return out;
 }
 
-/** Text typed character by character. The not-yet-typed rest is already in the layout (invisible), so nothing jumps. */
-function Typed({ text, names = [], active, skip, onDone, lines = false }: { text: string; names?: string[]; active: boolean; skip: boolean; onDone: () => void; lines?: boolean }) {
-  const toks = useMemo(() => tokens(text, names), [text, names]);
-  const flat = useMemo(() => (lines ? text : toks.map((x) => x.t).join('')), [lines, text, toks]);
-  const { shown } = useTypewriter(flat, active, skip, onDone);
-  if (lines) {
-    const g = graphemes(text);
-    const seen = g.slice(0, shown).join('');
-    return (
-      <span aria-label={text} style={{ whiteSpace: 'pre-line' }}>
-        <span aria-hidden="true">{seen}</span>
-        <span aria-hidden="true" style={{ opacity: 0 }}>{g.slice(shown).join('')}</span>
-      </span>
-    );
-  }
-  let used = 0;
+/** Text is always fully written (no typing). Names are bold gold; `lines` keeps line breaks. */
+function Text({ text, names = [], lines = false }: { text: string; names?: string[]; lines?: boolean }) {
+  if (lines) return <span style={{ whiteSpace: 'pre-line' }}>{text}</span>;
   return (
-    <span aria-label={text}>
-      {toks.map((tk, i) => {
-        const g = graphemes(tk.t);
-        const vis = Math.max(0, Math.min(g.length, shown - used));
-        used += g.length;
-        return (
-          <span key={i} aria-hidden="true" style={tk.gold ? { color: 'var(--tc-gold)', fontWeight: 700 } : undefined}>
-            {g.slice(0, vis).join('')}
-            <span style={{ opacity: 0 }}>{g.slice(vis).join('')}</span>
-          </span>
-        );
-      })}
-    </span>
+    <>
+      {tokens(text, names).map((tk, i) => (tk.gold ? <span key={i} style={{ color: 'var(--tc-gold)', fontWeight: 700 }}>{tk.t}</span> : <span key={i}>{tk.t}</span>))}
+    </>
   );
 }
 
 function Frame({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
-  const c = 'absolute w-[9cqw] text-[color:var(--tc-gold)]';
+  const c = 'tc-orn absolute w-[9cqw] text-[color:var(--tc-gold)]';
   return (
-    <div className={`relative ${className}`} style={{ border: '0.5cqw solid var(--tc-gold)', outline: '0.18cqw solid var(--tc-gold)', outlineOffset: '-1.6cqw', ...style }}>
+    <div className={`tc-frame relative ${className}`} style={{ border: '0.5cqw solid var(--tc-gold)', outline: '0.18cqw solid var(--tc-gold)', outlineOffset: '-1.6cqw', ...style }}>
       <Corner className={`${c} -left-[0.6cqw] -top-[0.6cqw]`} />
       <Corner className={`${c} -right-[0.6cqw] -top-[0.6cqw]`} style={{ transform: 'scaleX(-1)' }} />
       <Corner className={`${c} -bottom-[0.6cqw] -left-[0.6cqw]`} style={{ transform: 'scaleY(-1)' }} />
@@ -115,41 +96,8 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
     loadFonts([d.fontId, 'yatra']);
   }, [d.fontId]);
 
-  // animation: runs once; never replays when the guest scrolls, switches language, or comes back
-  const [skipAll] = useState(() => instant || prefersReducedMotion() || playedBefore());
-  const [stage, setStage] = useState(0);
-  const [finished, setFinished] = useState(skipAll);
-  const skip = skipAll || finished;
-  const go = (from: number) => () => setStage((s) => (s === from ? from + 1 : s));
-  const running = !skip && play;
-  const at = (i: number) => skip || (running && stage >= i);
-  const on = (i: number) => running && stage === i;
-
-  const LAST = 9;
-  useEffect(() => {
-    if (skip || !running) return;
-    // a sentence the admin deleted: nothing to type, move on
-    const typed: Record<number, string> = { 1: ganesh, 2: mangal, 3: label.title, 6: parts.before, 8: parts.after };
-    if (stage in typed && !typed[stage].trim()) {
-      const id = window.setTimeout(() => setStage((s) => (s === stage ? stage + 1 : s)), 0);
-      return () => window.clearTimeout(id);
-    }
-    // reveal-only stages (no typing) advance after a short pause
-    if ([0, 4, 5, 7, LAST].includes(stage)) {
-      const delay = stage === 0 ? TYPING.firstDelay : stage === LAST ? 600 : 750;
-      const id = window.setTimeout(() => {
-        if (stage === LAST) {
-          setFinished(true);
-          try {
-            sessionStorage.setItem(PLAYED_KEY, '1');
-          } catch {
-            /* ignore */
-          }
-        } else setStage(stage + 1);
-      }, delay);
-      return () => window.clearTimeout(id);
-    }
-  }, [stage, skip, running]);
+  // Only DECORATION animates (gold glow on borders / ornaments). All text is written from the start.
+  const animate = play && !instant;
 
   const parts = en ? familyPartsEn(trad) : familyParts(trad);
   const firstName = (s: string) => s.trim().split(/\s+/)[0] ?? '';
@@ -159,7 +107,7 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
   const ts = d.titleSize;
   const sp = d.paragraphSpacing;
   const fam = `"${font.family}", "Noto Serif Devanagari", serif`;
-  const vis = (i: number): CSSProperties => ({ opacity: at(i) ? 1 : 0, transition: skip ? undefined : 'opacity 0.8s ease' });
+  const vis = (_i: number): CSSProperties => ({});
   const body: CSSProperties = { fontSize: `${4.2 * bs}cqw`, lineHeight: 1.55, letterSpacing: d.letterSpacing ? `${d.letterSpacing / 10}cqw` : undefined };
   const head: CSSProperties = { fontSize: `${4.8 * ts}cqw`, color: 'var(--tc-gold)', fontWeight: 700 };
   const pad = { padding: `${5 * sp}cqw 5cqw` };
@@ -179,9 +127,9 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
   // long names get a little smaller (and wrap) instead of overflowing the frame
   const gLen = graphemes(greeting).length;
   const gSize = gLen <= 26 ? 4.4 : gLen <= 38 ? 3.8 : gLen <= 52 ? 3.3 : 2.9;
-  const blocks = (slot: BlockSlot, stage: number) =>
+  const blocks = (slot: BlockSlot, _stage: number) =>
     customBlocks(tx, lg, slot).map((b) => (
-      <p key={b.id} style={{ ...body, whiteSpace: 'pre-line', marginTop: `${2.5 * sp}cqw`, ...vis(stage) }} data-testid={`card-block-${slot}`}>
+      <p key={b.id} style={{ ...body, whiteSpace: 'pre-line', marginTop: `${2.5 * sp}cqw`, ...vis(_stage) }} data-testid={`card-block-${slot}`}>
         {b.text}
       </p>
     ));
@@ -192,8 +140,10 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
       className={`mx-auto w-full max-w-[620px] ${className}`}
       style={{ containerType: 'inline-size', ['--tc-bg' as string]: bg, ['--tc-gold' as string]: gold, ['--tc-text' as string]: preset.text } as CSSProperties}
       data-testid="traditional-card"
-      data-stage={skip ? 'done' : stage}
+      data-tc-anim={animate ? 'on' : 'off'}
+      data-stage="done" data-animate={animate ? '1' : '0'}
     >
+      <style>{ANIM_CSS}</style>
       <div
         lang={en ? 'en' : 'ne'}
         className="relative overflow-hidden"
@@ -201,27 +151,27 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
       >
         {d.showOrnaments && (
           <>
-            <Corner className="pointer-events-none absolute -left-[0.5cqw] -top-[0.5cqw] w-[17cqw] text-[color:var(--tc-gold)]" />
-            <Corner className="pointer-events-none absolute -right-[0.5cqw] -top-[0.5cqw] w-[17cqw] text-[color:var(--tc-gold)]" style={{ transform: 'scaleX(-1)' }} />
-            <Corner className="pointer-events-none absolute -bottom-[0.5cqw] -left-[0.5cqw] w-[17cqw] text-[color:var(--tc-gold)]" style={{ transform: 'scaleY(-1)' }} />
-            <Corner className="pointer-events-none absolute -bottom-[0.5cqw] -right-[0.5cqw] w-[17cqw] text-[color:var(--tc-gold)]" style={{ transform: 'scale(-1,-1)' }} />
+            <Corner className="tc-orn pointer-events-none absolute -left-[0.5cqw] -top-[0.5cqw] w-[17cqw] text-[color:var(--tc-gold)]" />
+            <Corner className="tc-orn pointer-events-none absolute -right-[0.5cqw] -top-[0.5cqw] w-[17cqw] text-[color:var(--tc-gold)]" style={{ transform: 'scaleX(-1)' }} />
+            <Corner className="tc-orn pointer-events-none absolute -bottom-[0.5cqw] -left-[0.5cqw] w-[17cqw] text-[color:var(--tc-gold)]" style={{ transform: 'scaleY(-1)' }} />
+            <Corner className="tc-orn pointer-events-none absolute -bottom-[0.5cqw] -right-[0.5cqw] w-[17cqw] text-[color:var(--tc-gold)]" style={{ transform: 'scale(-1,-1)' }} />
           </>
         )}
 
         {/* panel 1 — ॐ, श्री गणेशाय नमः, मङ्गलाचरण, हार्दिक निमन्त्रणा, the couple's names */}
         <Frame className="text-center" style={pad}>
           <div className="mx-auto flex items-center justify-center text-[color:var(--tc-gold)]" style={{ width: '24cqw', height: '24cqw', position: 'relative', ...vis(0) }}>
-            {d.showGanesh && <Lotus className="absolute inset-0 h-full w-full" />}
+            {d.showGanesh && <Lotus className="tc-orn absolute inset-0 h-full w-full" />}
             <span style={{ fontSize: `${9 * ts}cqw`, lineHeight: 1, position: 'relative', top: '1cqw' }} data-testid="card-om">ॐ</span>
           </div>
           <p style={{ ...head, fontSize: `${4.6 * ts}cqw`, marginTop: '1cqw' }}>
-            <Typed text={ganesh} active={on(1)} skip={skip || stage > 1} onDone={go(1)} />
+            <Text text={ganesh} />
           </p>
           <p style={{ ...body, fontSize: `${3.7 * bs}cqw`, marginTop: '2cqw' }}>
-            <Typed text={mangal} lines active={on(2)} skip={skip || stage > 2} onDone={go(2)} />
+            <Text text={mangal} lines />
           </p>
           <h2 style={{ fontFamily: fam, fontSize: `${(en ? 10 : 11.5) * ts}cqw`, lineHeight: 1.15, color: '#fff4d6', marginTop: '4cqw', fontWeight: 400 }} data-testid="card-title">
-            <Typed text={label.title} active={on(3)} skip={skip || stage > 3} onDone={go(3)} />
+            <Text text={label.title} />
           </h2>
           {greeting && (
             <p
@@ -232,7 +182,7 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
               {greeting}
             </p>
           )}
-          {d.showOrnaments && <Divider className="mx-auto mt-[1cqw] w-[46cqw] text-[color:var(--tc-gold)]" />}
+          {d.showOrnaments && <Divider className="tc-orn mx-auto mt-[1cqw] w-[46cqw] text-[color:var(--tc-gold)]" />}
           {blocks('afterTitle', 4)}
           {(heartA || heartB) && (
             <div className="relative mx-auto flex items-center justify-center" style={{ marginTop: '3cqw', ...vis(4) }} data-testid="card-hearts">
@@ -253,7 +203,7 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
           {blocks('beforeFamily', 5)}
           {parts.before && (
             <p style={body} data-testid="card-before">
-              <Typed text={parts.before} names={parts.names} active={on(6)} skip={skip || stage > 6} onDone={go(6)} />
+              <Text text={parts.before} names={parts.names} />
             </p>
           )}
           <div className="flex items-end justify-between text-[color:var(--tc-gold)]" style={{ margin: '3cqw 0 2cqw', ...vis(5) }}>
@@ -267,7 +217,7 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
             {d.showCouple ? <Profile groom flip className="w-[22cqw] shrink-0" /> : <span className="w-[22cqw]" />}
           </div>
           <p style={body} data-testid="card-after">
-            <Typed text={parts.after} active={on(8)} skip={skip || stage > 8} onDone={go(8)} />
+            <Text text={parts.after} />
           </p>
           {blocks('afterFamily', 9)}
         </Frame>

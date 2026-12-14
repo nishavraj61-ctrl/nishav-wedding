@@ -27,16 +27,19 @@ with sync_playwright() as p:
     ok('curtain button shown first',btn.count()>0)
     btn.click()
     pg.wait_for_selector('[data-testid=traditional-card]',timeout=10000)
-    samples=[]
-    for i in range(14):
-        samples.append(pg.evaluate(VISIBLE_LEN,'[data-testid=traditional-card] [data-testid=card-before]') if pg.locator('[data-testid=card-before]').count() else 0)
-        pg.wait_for_timeout(700)
-    prog=[a for a in samples if a>0]
-    ok('typewriter: visible characters grow gradually (not instant)',len(set(prog))>=4 and prog==sorted(prog),samples)
+    # --- OPTION C: no typing at all; every text is fully readable the moment the card shows
+    pg.wait_for_timeout(150)
+    HIDDEN="()=>{const el=document.querySelector('[data-testid=traditional-card]');let hid=0,tot=0;const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode()){if(!t.textContent.trim())continue;tot++;let e=t.parentElement;while(e&&e!==el.parentElement){if(getComputedStyle(e).opacity==='0'||getComputedStyle(e).visibility==='hidden'){hid++;break}e=e.parentElement}}return [hid,tot]}"
+    hid,tot=pg.evaluate(HIDDEN)
+    ok('all invitation text visible right after the curtain opens (nothing hidden)',hid==0 and tot>10,(hid,tot))
+    t0=pg.inner_text('[data-testid=card-before]'); pg.wait_for_timeout(1500); t1=pg.inner_text('[data-testid=card-before]')
+    ok('no typing: text identical immediately and 1.5 s later and already complete',t0==t1 and t0.rstrip().endswith('सु-सम्पन्न हुने'),(t0,t1))
+    ok('card is "done" from the start (no animation stages)',pg.locator('[data-testid=traditional-card]').get_attribute('data-stage')=='done')
+    ok('decorative glow animation runs on borders/ornaments',pg.evaluate("()=>{const f=document.querySelector('[data-testid=traditional-card] .tc-frame');const o=document.querySelector('[data-testid=traditional-card] .tc-orn');return getComputedStyle(f).animationName!=='none'&&getComputedStyle(o).animationName!=='none'}"))
+    ok('text elements themselves are not animated',pg.evaluate("()=>[...document.querySelectorAll('[data-testid=traditional-card] p, [data-testid=traditional-card] h2')].every(e=>getComputedStyle(e).animationName==='none')"))
     h1=pg.locator('[data-testid=traditional-card]').bounding_box()['height']
-    pg.wait_for_function("document.querySelector('[data-testid=traditional-card]').dataset.stage==='done'",timeout=120000)
     h2=pg.locator('[data-testid=traditional-card]').bounding_box()['height']
-    ok('no layout shift while typing (card height constant)',abs(h1-h2)<1.5,(h1,h2))
+    ok('card height stable',abs(h1-h2)<1.5,(h1,h2))
     full=pg.inner_text('[data-testid=card-before]')
     ok('family sentence is real text with the names','निशव गिरी' in full and 'अंकिता खड्का' in full and 'स्व. हरि' in full,full)
     ok('card is real HTML (no canvas/img)',pg.locator('[data-testid=traditional-card] canvas, [data-testid=traditional-card] img').count()==0)
@@ -68,7 +71,7 @@ with sync_playwright() as p:
     ctx.close()
     # --- reduced motion: shown at once
     ctx=b.new_context(viewport={'width':390,'height':844},reduced_motion='reduce'); pg=ctx.new_page(); seed(pg,opened=True); pg.goto(B+'/invite/RamKhadkaAAAAAAA'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=10000)
-    ok('reduced motion: no typing',pg.locator('[data-testid=traditional-card]').get_attribute('data-stage')=='done'); ctx.close()
+    ok('reduced motion: no decorative animation',pg.evaluate("()=>{const f=document.querySelector('[data-testid=traditional-card] .tc-frame');const o=document.querySelector('[data-testid=traditional-card] .tc-orn');return getComputedStyle(f).animationName==='none'&&getComputedStyle(o).animationName==='none'}")); ctx.close()
     # --- long names: still readable, nothing clipped
     big=json.loads(json.dumps(TI)); big['groom']['name']='श्री '*20+'बहादुर'; big['bride']['address']='अत्यन्तै लामो ठेगाना '*30
     ctx=b.new_context(viewport={'width':360,'height':740}); pg=ctx.new_page(); seed(pg,opened=True,typed=True); pg.evaluate("t=>localStorage.setItem('wedding_demo_data_v1',JSON.stringify({traditionalInvitation:t}))",big); pg.goto(B+'/invite/RamKhadkaAAAAAAA'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=10000)

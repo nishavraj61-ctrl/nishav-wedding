@@ -97,13 +97,11 @@ with sync_playwright() as p:
     ok('public English card uses English edit','Warm Invitation' in pg.inner_text('[data-testid=card-title]'))
     ok('no page errors (admin)',not errs,errs)
     ctx.close()
-    # ---- animation still finishes when a sentence was deleted
+    # ---- no typing even when sentences were deleted: everything is there at once
     ctx=b.new_context(viewport={'width':390,'height':844}); pg=ctx.new_page()
     t2=json.loads(json.dumps(TI)); t2['texts']={'ne':{'values':{'ganesh':'','mainBefore':'','mainAfter':''},'custom':[]},'en':{'values':{},'custom':[]}}
-    seed(pg,trad=t2); pg.evaluate("sessionStorage.removeItem('wedding_typed_v1')"); pg.goto(B+'/invite/'+GS[0]['token']); pg.wait_for_selector('[data-testid=traditional-card]',timeout=10000)
-    try:
-        pg.wait_for_function("document.querySelector('[data-testid=traditional-card]').dataset.stage==='done'",timeout=90000); fin=True
-    except Exception: fin=False
-    ok('typewriter still finishes when sentences were deleted',fin)
-    ctx.close(); b.close()
+    seed(pg,trad=t2); pg.goto(B+'/invite/'+GS[0]['token']); pg.wait_for_selector('[data-testid=traditional-card]',timeout=10000)
+    ok('card with deleted sentences renders fully at once',pg.locator('[data-testid=traditional-card]').get_attribute('data-stage')=='done' and 'निशब गिरी' in pg.inner_text('[data-testid=card-before]'))
+    ctx.close()
+    b.close()
 print(f'{P}/{P+F} passed')
