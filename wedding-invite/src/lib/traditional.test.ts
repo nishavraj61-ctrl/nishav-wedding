@@ -57,3 +57,21 @@ describe('event lines', () => {
   });
   it('empty → nothing', () => expect(eventLines(emptyDetails(), DEFAULT_DESIGN)).toEqual([]));
 });
+
+import { familyPartsEn, familyParts } from './traditional';
+describe('sentence split + English', () => {
+  const T2 = (g = {}, b = {}) => ({ groom: side(g), bride: side(b), invitationMessage: '' });
+  it('Nepali parts: before + after rebuild the full sentence', () => {
+    const p = familyParts(T2({ name: 'क', fatherName: 'ख' }, { name: 'घ' }));
+    expect(`${p.before} शुभ-विवाह ${p.after}`).toBe(familySentence(T2({ name: 'क', fatherName: 'ख' }, { name: 'घ' })));
+    expect(p.names).toEqual(['क', 'घ']);
+  });
+  it('English: optional fields vanish cleanly, late father, names kept as typed', () => {
+    const p = familyPartsEn(T2({ name: 'क', fatherName: 'ख', fatherStatus: 'late', motherName: 'ग' }, { name: 'घ', address: 'काठमाडौं' }));
+    expect(p.before).toContain('Our dear son क (son of the late ख and Mrs. ग)');
+    expect(p.before).toContain('with dear daughter घ, of काठमाडौं');
+    expect(p.before).not.toMatch(/\(\s*\)|undefined|,\s*,/);
+    expect(familyPartsEn(T2()).before).toBe('');
+    expect(familyPartsEn(T2({ name: 'क' })).before).toBe('Our dear son क will be joined in the auspicious');
+  });
+});

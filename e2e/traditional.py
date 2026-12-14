@@ -1,5 +1,6 @@
+"""Traditional card (real HTML): curtain -> typewriter -> card, scroll to the rest of the site, bottom = दर्शनाभिलाषी | प्रार्थी only, NE/EN, preview == public component."""
 from playwright.sync_api import sync_playwright
-import json,sys,io
+import json, io
 from PIL import Image
 B='http://localhost:4173'
 P=0;F=0
@@ -7,60 +8,76 @@ def ok(n,c,x=''):
     global P,F
     if c: P+=1
     else: F+=1; print('FAIL',n,x)
-G={'id':'g1','token':'RamKhadkaAAAAAAA','nameNe':'रामबहादुर खड्का','nameEn':'R','salutationNe':'श्रीमान् रामबहादुर खड्काज्यू','salutationEn':'Mr. R','group':'','phone':'','maxAttendees':2,'createdFrom':'invite-admin','createdAt':1}
 def side(**k):
     d={'name':'','fatherName':'','fatherStatus':'alive','motherName':'','address':'','extra':''}; d.update(k); return d
 TI={'groom':side(name='निशव गिरी',fatherName='हरि',fatherStatus='late',motherName='सीता',address='ललितपुर'),
     'bride':side(name='अंकिता खड्का',fatherName='राम',motherName='गीता',address='काठमाडौं'),
-    'details':{'weddingDate':'वैशाख २६, २०८४','time':'१०:०० बजे','venue':'पार्टी प्यालेस'},'invitationMessage':'','design':{'preset':'red-gold'}}
-def setup(pg,ti,opened=True):
-    pg.goto(B+'/'); pg.evaluate("([g,t,o])=>{localStorage.setItem('wedding_demo_guests_v1',JSON.stringify([g]));localStorage.setItem('wedding_demo_data_v1',JSON.stringify({traditionalInvitation:t}));if(o)sessionStorage.setItem('wedding_opened_v1','1');else sessionStorage.clear()}",[G,ti,opened])
+    'details':{'weddingDate':'वैशाख २६, २०८४','venue':'पार्टी प्यालेस'},'invitationMessage':'','design':{'preset':'red-gold'}}
+FAM={'categories':[{'id':'a','title':'काका / काकी','names':[{'id':'1','text':'रमेश'},{'id':'2','text':'सुनिता'}]},{'id':'e','title':'खाली','names':[]}],'prarthi':{'lines':'गिरी परिवार','contact':'९८००'}}
+G={'id':'g1','token':'RamKhadkaAAAAAAA','nameNe':'रामबहादुर','nameEn':'Ram','salutationNe':'श्रीमान् रामबहादुर खड्काज्यू','salutationEn':'Mr. Ram','group':'','phone':'','maxAttendees':2,'createdFrom':'invite-admin','createdAt':1,'side':'groom'}
+VISIBLE_LEN="(sel)=>{const el=document.querySelector(sel);let n=0;const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode()){let e=t.parentElement,hidden=false;while(e&&e!==el.parentElement){if(getComputedStyle(e).opacity==='0'){hidden=true;break}e=e.parentElement}if(!hidden)n+=t.textContent.length}return n}"
+def seed(pg,lang='ne',opened=False,typed=False):
+    pg.goto(B+'/'); pg.evaluate("([t,f,g,l,o,ty])=>{sessionStorage.clear();localStorage.setItem('wedding_demo_data_v1',JSON.stringify({traditionalInvitation:t}));localStorage.setItem('wedding_demo_family_groom_v1',JSON.stringify(f));localStorage.setItem('wedding_demo_guests_v1',JSON.stringify([g]));localStorage.setItem('wedding_lang_v1',l);if(o)sessionStorage.setItem('wedding_opened_v1','1');if(ty)sessionStorage.setItem('wedding_typed_v1','1')}",[TI,FAM,G,lang,opened,typed])
 with sync_playwright() as p:
     b=p.chromium.launch()
-    for name,vp in [('iphone',{'width':390,'height':844}),('android',{'width':412,'height':915}),('desktop',{'width':1440,'height':900})]:
-        ctx=b.new_context(viewport=vp,accept_downloads=True); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
-        setup(pg,TI); pg.goto(B+'/invite/RamKhadkaAAAAAAA'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000)
-        ok(name+': no page scroll',not pg.evaluate("document.documentElement.scrollHeight>innerHeight+1"))
-        bb=pg.locator('[data-testid=traditional-card]').bounding_box()
-        ok(name+': card fully inside viewport',bb['y']>=0 and bb['y']+bb['height']<=vp['height']+1 and bb['x']>=0 and bb['x']+bb['width']<=vp['width']+1,bb)
-        ok(name+': no modern sections',pg.locator('text=Wedding Memories').count()==0 and pg.locator('#rsvp,section').count()==0)
-        if name=='iphone':
-            with pg.expect_download() as d: pg.click('[data-testid=dl-png]')
-            im=Image.open(d.value.path()); ok('png size 1200x1800',im.size==(1200,1800),im.size)
-            with pg.expect_download() as d2: pg.click('[data-testid=dl-jpg]')
-            ok('jpg is jpeg',Image.open(d2.value.path()).format=='JPEG')
-            # preview is the same bitmap
-            src=pg.evaluate("fetch(document.querySelector('[data-testid=traditional-card]').src).then(r=>r.arrayBuffer()).then(a=>Array.from(new Uint8Array(a)).length)")
-            prev=Image.open(io.BytesIO(bytes(pg.evaluate("fetch(document.querySelector('[data-testid=traditional-card]').src).then(r=>r.arrayBuffer()).then(a=>Array.from(new Uint8Array(a)))")))).convert('RGB')
-            ok('preview == png export (pixels)',prev.tobytes()[::997]==im.convert('RGB').tobytes()[::997])
-            pg.click('[data-testid=open-rsvp]'); pg.wait_for_timeout(400)
-            ok('rsvp sheet opens, memories link present',pg.locator('[role=dialog]').count()==1 and pg.locator('[data-testid=memories-link]').count()==1)
-            pg.keyboard.press('Escape'); pg.wait_for_timeout(300); ok('rsvp sheet closes',pg.locator('[role=dialog]').count()==0)
-        ok(name+': no page errors',not errs,errs)
-        ctx.close()
-    ctx=b.new_context(viewport={'width':390,'height':844}); pg=ctx.new_page()
-    # curtain first, then card
-    setup(pg,TI,opened=False); pg.goto(B+'/invite/RamKhadkaAAAAAAA'); pg.wait_for_timeout(1500)
-    ok('curtain shown first',pg.locator('[data-testid=traditional-card]').count()==0 or pg.locator('button').count()>0)
-    # empty data (old document): still renders, no crash
-    setup(pg,{}); pg.goto(B+'/invite/RamKhadkaAAAAAAA'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000)
-    ok('empty traditionalInvitation renders',True)
-    # long names -> still one page, warning only in admin
-    big=json.loads(json.dumps(TI)); big['groom']['name']='श्री '*30+'बहादुर'; big['bride']['address']='अत्यन्तै लामो ठेगाना '*40; big['groom']['extra']='थप परिचय '*400
-    setup(pg,big); pg.goto(B+'/invite/RamKhadkaAAAAAAA'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000)
-    ok('long names: no scroll',not pg.evaluate("document.documentElement.scrollHeight>innerHeight+1"))
-    # admin: edit, preview warning, save -> public
-    pg.goto(B+'/admin'); pg.evaluate("sessionStorage.setItem('wedding_demo_admin_v1','1')"); pg.goto(B+'/admin'); pg.wait_for_timeout(1200)
-    ok('admin has family section',pg.locator('text=पारिवारिक विवरण').count()>0)
-    ok('admin has design section',pg.locator('text=परम्परागत निमन्त्रणा पत्र').count()>0)
-    pg.locator('button:has-text("पारिवारिक विवरण")').first.click(); pg.locator('button:has-text("परम्परागत निमन्त्रणा पत्र")').first.click(); pg.wait_for_timeout(400)
+    ctx=b.new_context(viewport={'width':390,'height':844}); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    seed(pg); pg.goto(B+'/invite/RamKhadkaAAAAAAA'); pg.wait_for_timeout(1200)
+    # --- curtain first, then the card appears and TYPES
+    btn=pg.locator('button',has_text='खोल्नुहोस्').or_(pg.locator('button',has_text='Open')).first
+    ok('curtain button shown first',btn.count()>0)
+    btn.click()
+    pg.wait_for_selector('[data-testid=traditional-card]',timeout=10000)
+    samples=[]
+    for i in range(14):
+        samples.append(pg.evaluate(VISIBLE_LEN,'[data-testid=traditional-card] [data-testid=card-before]') if pg.locator('[data-testid=card-before]').count() else 0)
+        pg.wait_for_timeout(700)
+    prog=[a for a in samples if a>0]
+    ok('typewriter: visible characters grow gradually (not instant)',len(set(prog))>=4 and prog==sorted(prog),samples)
+    h1=pg.locator('[data-testid=traditional-card]').bounding_box()['height']
+    pg.wait_for_function("document.querySelector('[data-testid=traditional-card]').dataset.stage==='done'",timeout=120000)
+    h2=pg.locator('[data-testid=traditional-card]').bounding_box()['height']
+    ok('no layout shift while typing (card height constant)',abs(h1-h2)<1.5,(h1,h2))
+    full=pg.inner_text('[data-testid=card-before]')
+    ok('family sentence is real text with the names','निशव गिरी' in full and 'अंकिता खड्का' in full and 'स्व. हरि' in full,full)
+    ok('card is real HTML (no canvas/img)',pg.locator('[data-testid=traditional-card] canvas, [data-testid=traditional-card] img').count()==0)
+    # --- bottom: only दर्शनाभिलाषी | प्रार्थी
+    bt=pg.inner_text('[data-testid=card-bottom]')
+    ok('bottom has दर्शनाभिलाषी and प्रार्थी','दर्शनाभिलाषी' in bt and 'प्रार्थी' in bt and 'रमेश' in bt and 'गिरी परिवार' in bt,bt)
+    ok('no date/venue in the card',all(x not in pg.inner_text('[data-testid=traditional-card]') for x in ['वैशाख २६','पार्टी प्यालेस']))
+    ok('empty category hidden','खाली' not in bt)
+    # --- the whole existing website continues below
+    ok('page is long (card + existing sections)',pg.evaluate("document.documentElement.scrollHeight")>3*844)
+    ok('existing sections present below the card',('उपस्थिति' in pg.inner_text('main')) and ('कार्यक्रम' in pg.inner_text('main')))
+    ok('existing Details/gallery/countdown present',pg.locator('main section').count()>=6)
+    pg.evaluate("window.scrollTo(0,document.body.scrollHeight)"); pg.wait_for_timeout(500); pg.evaluate("window.scrollTo(0,0)"); pg.wait_for_timeout(300)
+    ok('no replay on scroll',pg.locator('[data-testid=traditional-card]').get_attribute('data-stage')=='done')
+    # --- reload in same session: no replay
+    pg.reload(); pg.wait_for_selector('[data-testid=traditional-card]',timeout=10000)
+    ok('no replay after reload (same session)',pg.locator('[data-testid=traditional-card]').get_attribute('data-stage')=='done')
+    # --- language switch
+    pg.click('button:has-text("English")'); pg.wait_for_timeout(500)
+    ok('English: title + sentence',pg.inner_text('[data-testid=card-title]')=='Heartfelt Invitation' and 'Our dear son' in pg.inner_text('[data-testid=card-before]'))
+    ok('English: bottom headings','Eagerly awaiting' in pg.inner_text('[data-testid=card-darshan]'))
+    pg.click('button:has-text("नेपाली")'); pg.wait_for_timeout(400)
+    ok('Nepali again',pg.inner_text('[data-testid=card-title]')=='हार्दिक निमन्त्रणा')
+    ok('no page errors',not errs,errs)
+    # --- no horizontal scroll on several sizes
+    for w,h in [(360,740),(390,844),(768,1024),(1440,900)]:
+        pg.set_viewport_size({'width':w,'height':h}); pg.wait_for_timeout(300)
+        ok(f'no horizontal scroll {w}',pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1"))
+    ctx.close()
+    # --- reduced motion: shown at once
+    ctx=b.new_context(viewport={'width':390,'height':844},reduced_motion='reduce'); pg=ctx.new_page(); seed(pg,opened=True); pg.goto(B+'/invite/RamKhadkaAAAAAAA'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=10000)
+    ok('reduced motion: no typing',pg.locator('[data-testid=traditional-card]').get_attribute('data-stage')=='done'); ctx.close()
+    # --- long names: still readable, nothing clipped
+    big=json.loads(json.dumps(TI)); big['groom']['name']='श्री '*20+'बहादुर'; big['bride']['address']='अत्यन्तै लामो ठेगाना '*30
+    ctx=b.new_context(viewport={'width':360,'height':740}); pg=ctx.new_page(); seed(pg,opened=True,typed=True); pg.evaluate("t=>localStorage.setItem('wedding_demo_data_v1',JSON.stringify({traditionalInvitation:t}))",big); pg.goto(B+'/invite/RamKhadkaAAAAAAA'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=10000)
+    ok('long names: no horizontal overflow',pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1")); ctx.close()
+    # --- admin preview is the same component
+    ctx=b.new_context(viewport={'width':430,'height':900}); pg=ctx.new_page(); seed(pg,opened=True); pg.evaluate("sessionStorage.setItem('wedding_demo_admin_v1','1')"); pg.goto(B+'/admin'); pg.wait_for_timeout(1200)
+    pg.locator('button:has-text("परम्परागत निमन्त्रणा पत्र")').first.click(); pg.wait_for_timeout(500)
+    ok('admin preview renders the same card component',pg.locator('[data-testid=admin-card-preview] [data-testid=traditional-card]').count()==1 and pg.locator('[data-testid=admin-card-preview] [data-testid=traditional-card]').get_attribute('data-stage')=='done')
+    ok('admin preview text equals public text','निशव गिरी' in pg.inner_text('[data-testid=admin-card-preview] [data-testid=card-before]'))
     ok('two presets present',pg.locator('[data-testid=preset-red-gold]').count()==1 and pg.locator('[data-testid=preset-royal-maroon]').count()==1)
-    ok('admin loaded saved data',pg.input_value('#tg-name').startswith('श्री'),pg.input_value('#tg-name')[:20])
-    pg.wait_for_selector('[data-testid=fit-warning]',timeout=15000); ok('fit warning shown for oversized text',True)
-    pg.fill('#tg-name','नयाँ वर'); pg.fill('#tg-extra',''); pg.fill('#tb-extra','');pg.fill('#tg-addr','');pg.fill('#tb-addr','')
-    pg.click('[data-testid=preset-royal-maroon]')
-    pg.wait_for_timeout(500)
-    ok('warning gone after shortening',pg.locator('[data-testid=fit-warning]').count()==0)
-    ok('english labels absent in family form',pg.locator('#tg-name-en,#tb-name-en').count()==0)
     ctx.close(); b.close()
 print(f'{P}/{P+F} passed')

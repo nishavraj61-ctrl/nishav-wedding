@@ -66,8 +66,19 @@ export function bridePart(s: FamilySide): string {
 }
 
 const LINK = 'का साथ ';
-export const DEFAULT_BLESSING =
-  'सु-सम्पन्न हुने शुभ-विवाह को सुखद उपलक्ष्यमा वर-वधूलाई शुभ-आशीर्वाद प्रदान गरिदिनुहुन यहाँको गरिमामय उपस्थितिका लागि हार्दिक निमन्त्रणा गर्दछौँ।';
+const DEFAULT_BEFORE = 'सु-सम्पन्न हुने';
+const DEFAULT_AFTER = 'को सुखद उपलक्ष्यमा वर-वधूलाई शुभ-आशीर्वाद प्रदान गरिदिनुहुन यहाँको गरिमामय उपस्थितिका लागि हार्दिक निमन्त्रणा गर्दछौँ।';
+export const DEFAULT_BLESSING = `${DEFAULT_BEFORE} शुभ-विवाह ${DEFAULT_AFTER}`;
+
+/** The same sentence split around the big "शुभ विवाह" of the card: text above it, text below it. */
+export function familyParts(t: Pick<TraditionalInvitation, 'groom' | 'bride' | 'invitationMessage'>): { before: string; after: string; names: string[] } {
+  const g = groomPart(t.groom);
+  const b = bridePart(t.bride);
+  const custom = clean(t.invitationMessage).replace(/^का साथ\s*/, '');
+  const before = clean([g, b ? `${b} ${LINK.trim()}` : '', !custom && (g || b) ? DEFAULT_BEFORE : ''].filter(Boolean).join(' '));
+  const after = custom || DEFAULT_AFTER;
+  return { before, after, names: [clean(t.groom.name), clean(t.bride.name)].filter(Boolean) };
+}
 
 /** The full dynamic family-introduction sentence. Missing parts disappear cleanly. */
 export function familySentence(t: Pick<TraditionalInvitation, 'groom' | 'bride' | 'invitationMessage'>): string {
@@ -137,4 +148,32 @@ export function mergeTraditional(raw: unknown): TraditionalInvitation {
       numerals: des.numerals === 'latin' ? 'latin' : 'nepali',
     },
   };
+}
+
+/* ---------------------------------------------------------------- English version (same optional-field rules) */
+function enParents(s: FamilySide): string {
+  const f = clean(s.fatherName);
+  const m = clean(s.motherName);
+  const father = f ? (s.fatherStatus === 'late' ? `the late ${f}` : `Mr. ${f}`) : '';
+  const mother = m ? `Mrs. ${m}` : '';
+  return father && mother ? `${father} and ${mother}` : father || mother;
+}
+
+/** English sentence around the big "Auspicious Wedding". Names/addresses stay exactly as the admin typed them. */
+export function familyPartsEn(t: Pick<TraditionalInvitation, 'groom' | 'bride' | 'invitationMessage'>): { before: string; after: string; names: string[] } {
+  const side = (s: FamilySide, child: string) => {
+    const name = clean(s.name);
+    const par = enParents(s);
+    const addr = clean(s.address);
+    const extra = clean(s.extra);
+    const core = name ? `${child} ${name}` : par ? child : '';
+    if (!core && !par && !addr && !extra) return '';
+    return clean(`${core}${par ? ` (${child === 'our dear son' ? 'son' : 'daughter'} of ${par})` : ''}${extra ? `, ${extra}` : ''}${addr ? `, of ${addr}` : ''}`);
+  };
+  const g = side(t.groom, 'our dear son');
+  const b = side(t.bride, 'dear daughter');
+  const cap1 = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+  const before = clean([g ? cap1(g) : '', b ? `${g ? 'with ' : ''}${g ? b : cap1(b)}` : '', g || b ? 'will be joined in the auspicious' : ''].filter(Boolean).join(' '));
+  const after = 'We warmly invite you to grace the occasion with your presence and bless the couple.';
+  return { before, after, names: [clean(t.groom.name), clean(t.bride.name)].filter(Boolean) };
 }

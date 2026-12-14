@@ -15,7 +15,7 @@ with sync_playwright() as p:
         ok(f'{L}: opening card shows the couple', pg.locator('svg.pc').count()>=1)
         pg.evaluate("sessionStorage.setItem('wedding_opened_v1','1')"); pg.reload(); pg.wait_for_timeout(1500)
         n=pg.locator('svg.pc').count()
-        ok(f'{L}: couple on card + events + our-couple section (>=4)', n>=4, n)
+        ok(f'{L}: couple art in events + our-couple sections (>=3; the first card now has its own silhouettes)', n>=3, n)
         ok(f'{L}: old couple css/classes gone', pg.locator('.cpl, .cpl-bob').count()==0)
         # all svgs carry labels and have non-trivial size
         labels=pg.eval_on_selector_all('svg.pc','els=>els.map(e=>e.getAttribute("aria-label"))')

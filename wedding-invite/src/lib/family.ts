@@ -105,3 +105,17 @@ export function moveNameToCategory(l: FamilyList, fromCat: string, nameId: strin
   if (!n || fromCat === toCat) return l;
   return { ...l, categories: l.categories.map((c) => (c.id === fromCat ? { ...c, names: c.names.filter((x) => x.id !== nameId) } : c.id === toCat ? { ...c, names: [...c.names, n] } : c)) };
 }
+
+const CATEGORY_EN: Record<string, string> = {
+  'हजुरबुवा / हजुरआमा': 'Grandparents',
+  'दुलोबुवा / दुलोआमा': 'Elder uncle / aunt (Thulo Buwa / Aama)',
+  'सानुबुवा / सानीआमा': 'Younger uncle / aunt (Sano Buwa / Aama)',
+  'काका / काकी': 'Kaka / Kaki',
+  'मामा / माइजू': 'Mama / Maiju',
+  'फुपू / फुपाजु': 'Fupu / Fupaju',
+  'दाजुभाइ': 'Brothers',
+  'दिदीबहिनी': 'Sisters',
+  'अन्य आफन्त': 'Other relatives',
+};
+/** English title for the 9 default categories; custom categories show the title as the admin typed it. */
+export const categoryTitleEn = (title: string): string => CATEGORY_EN[title.trim()] ?? title;

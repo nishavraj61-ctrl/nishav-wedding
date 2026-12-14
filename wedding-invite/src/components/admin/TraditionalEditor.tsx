@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { FONT_OPTIONS } from '../../lib/fonts';
 import { PRESETS, DEFAULT_BLESSING, DEFAULT_DESIGN } from '../../lib/traditional';
 import { cardInputFor } from '../../lib/traditionalCard';
-import TraditionalCardView from '../public/TraditionalCardView';
-import type { FamilySide, InvitationData, TraditionalDesign, TraditionalDetails, TraditionalInvitation } from '../../types/invitation';
+import { useFamilyList } from '../../hooks/useFamilyList';
+import TraditionalCard from '../public/trad/TraditionalCard';
+import type { Lang } from '../../lib/lang';
+import type { FamilySide, InvitationData, TraditionalDesign, TraditionalInvitation } from '../../types/invitation';
 import { btnSmall, inputCls, Label, TextField } from './ui';
 
 interface Props {
@@ -33,32 +35,12 @@ function SideForm({ id, title, side, onChange }: { id: string; title: string; si
   );
 }
 
-const DETAIL_FIELDS: { key: keyof TraditionalDetails; label: string; ph?: string }[] = [
-  { key: 'weddingDate', label: 'विवाह मिति (वि.सं.)', ph: 'वैशाख २६, २०८४' },
-  { key: 'weddingDateAd', label: 'ई.सं. मिति (ऐच्छिक)', ph: 'May 9, 2027' },
-  { key: 'weekday', label: 'बार' },
-  { key: 'time', label: 'समय' },
-  { key: 'venue', label: 'स्थल' },
-  { key: 'venueAddress', label: 'स्थल ठेगाना' },
-  { key: 'receptionDate', label: 'रिसेप्सन मिति' },
-  { key: 'receptionTime', label: 'रिसेप्सन समय' },
-  { key: 'receptionVenue', label: 'रिसेप्सन स्थल' },
-  { key: 'contact', label: 'सम्पर्क नम्बर' },
-  { key: 'other', label: 'अन्य जानकारी' },
-];
-
 /** निमन्त्रणा व्यवस्थापन → जानकारी → पारिवारिक विवरण (Nepali only; every field optional). */
 export function FamilyEditor({ value, onChange }: Pick<Props, "value" | "onChange">) {
   return (
     <div className="space-y-5">
       <SideForm id="tg" title="वर पक्ष" side={value.groom} onChange={(groom) => onChange({ ...value, groom })} />
       <SideForm id="tb" title="वधू पक्ष" side={value.bride} onChange={(bride) => onChange({ ...value, bride })} />
-      <fieldset className="space-y-4 rounded-2xl border border-gold-500/50 p-4">
-        <legend className="px-2 font-semibold text-crimson-700">विवाह कार्यक्रम</legend>
-        {DETAIL_FIELDS.map((f) => (
-          <TextField key={f.key} id={`td-${f.key}`} label={f.label} placeholder={f.ph} value={value.details[f.key]} onChange={(v) => onChange({ ...value, details: { ...value.details, [f.key]: v } })} />
-        ))}
-      </fieldset>
       <TextField
         id="t-msg"
         label="निमन्त्रणा सन्देश"
@@ -82,9 +64,11 @@ const sizeRows: { key: 'titleSize' | 'bodySize' | 'paragraphSpacing'; label: str
 /** निमन्त्रणा व्यवस्थापन → डिजाइन → परम्परागत निमन्त्रणा पत्र, with a live preview. */
 export function DesignEditor({ value, data, onChange }: Props) {
   const d = value.design;
-  const [fit, setFit] = useState<{ fits: boolean; scale: number } | null>(null);
+  const [lang, setLang] = useState<Lang>('ne');
+  const [prevSide, setPrevSide] = useState<'groom' | 'bride'>('groom');
+  const { list } = useFamilyList(prevSide);
   const set = (p: Partial<TraditionalDesign>) => onChange({ ...value, design: { ...d, ...p } });
-  const input = useMemo(() => cardInputFor({ ...data, traditionalInvitation: value }, 'आदरणीय पाहुना जी'), [data, value]);
+  const family = useMemo(() => cardInputFor({ ...data, traditionalInvitation: value }, '', prevSide, list).family, [data, value, prevSide, list]);
   const check = (id: keyof TraditionalDesign, label: string) => (
     <label className="flex min-h-11 items-center gap-3 text-base text-maroon-900">
       <input type="checkbox" className="h-5 w-5" checked={Boolean(d[id])} onChange={(e) => set({ [id]: e.target.checked })} data-testid={`design-${id}`} />
@@ -147,14 +131,16 @@ export function DesignEditor({ value, data, onChange }: Props) {
       <button type="button" className={btnSmall} onClick={() => set({ ...DEFAULT_DESIGN })}>डिजाइन पूर्वनिर्धारितमा फर्काउनुहोस्</button>
       <div>
         <Label>प्रिभ्यू (पाहुनाले यही देख्छन्, यही डाउनलोड हुन्छ)</Label>
-        {fit && !fit.fits && (
-          <p role="alert" data-testid="fit-warning" className="mb-2 rounded-xl border border-crimson-600 bg-crimson-700/10 px-4 py-3 text-base text-crimson-700">
-            ⚠ सबै विवरण एक पृष्ठमा अट्न सकेन। नाम/ठेगाना छोट्याउनुहोस् वा लेखनको आकार घटाउनुहोस्।
-          </p>
-        )}
-        {fit && fit.fits && fit.scale < 1 && <p className="mb-2 text-sm text-maroon-900/60">लामो विवरणका कारण अक्षर स्वतः सानो पारिएको छ ({Math.round(fit.scale * 100)}%)।</p>}
-        <div className="mx-auto max-w-sm" data-no-swipe>
-          <TraditionalCardView input={input} onResult={setFit} className="w-full rounded-lg border border-gold-500 shadow-lg" />
+        <div className="mb-2 flex flex-wrap gap-2">
+          {(['ne', 'en'] as const).map((l) => (
+            <button key={l} type="button" className={`${btnSmall} ${lang === l ? 'ring-2 ring-crimson-700' : ''}`} aria-pressed={lang === l} onClick={() => setLang(l)}>{l === 'ne' ? 'नेपाली' : 'English'}</button>
+          ))}
+          {(['groom', 'bride'] as const).map((s2) => (
+            <button key={s2} type="button" className={`${btnSmall} ${prevSide === s2 ? 'ring-2 ring-crimson-700' : ''}`} aria-pressed={prevSide === s2} onClick={() => setPrevSide(s2)}>{s2 === 'groom' ? 'दुलहा पक्षको लिंक' : 'दुलही पक्षको लिंक'}</button>
+          ))}
+        </div>
+        <div className="mx-auto max-w-md" data-no-swipe data-testid="admin-card-preview">
+          <TraditionalCard data={{ ...data, traditionalInvitation: value }} lang={lang} family={family} guest="" instant />
         </div>
       </div>
     </div>

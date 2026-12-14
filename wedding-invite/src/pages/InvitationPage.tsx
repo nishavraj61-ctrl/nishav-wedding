@@ -1,18 +1,31 @@
-import TraditionalPage from '../components/public/TraditionalPage';
 import CoupleLoader from '../components/public/couple/CoupleLoader';
+import OurCouple from '../components/public/couple/OurCouple';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useInvitation } from '../hooks/useInvitation';
 import { fontVars, loadFonts } from '../lib/fonts';
 import { useLang } from '../lib/lang';
+import Blessings from '../components/public/Blessings';
+import Countdown from '../components/public/Countdown';
+import DhakaBand from '../components/public/DhakaBand';
 import Petals from '../components/public/Petals';
+import Couple from '../components/public/Couple';
+import Details from '../components/public/Details';
+import Footer from '../components/public/Footer';
+import Hero from '../components/public/Hero';
 import LangSwitcher from '../components/public/LangSwitcher';
 import MusicPlayer from '../components/public/MusicPlayer';
+import Gallery from '../components/public/Gallery';
 import { useMedia } from '../hooks/useMedia';
 import Opening from '../components/public/Opening';
+import Rsvp from '../components/public/Rsvp';
+import MemoriesTeaser from '../components/public/MemoriesTeaser';
+import CardDownload from '../components/public/CardDownload';
 import { preview } from '../lib/preview';
 import type { InvitationDoc } from '../types/guest';
 import { asSide, visibleEvents, type Side } from '../lib/side';
 import { useFamilyList } from '../hooks/useFamilyList';
+import TraditionalCard from '../components/public/trad/TraditionalCard';
+import { cardInputFor } from '../lib/traditionalCard';
 
 const OPENED_KEY = 'wedding_opened_v1';
 
@@ -37,9 +50,9 @@ export default function InvitationPage({ guest, token, familySide }: { guest?: I
   }, [fullData, side]);
   const { list: familyList } = useFamilyList(side);
   const media = useMedia();
-  const { t, nm } = useLang();
+  const { t, nm, lang } = useLang();
   const [opened, setOpened] = useState(wasOpened);
-  const [, setStarted] = useState(wasOpened);
+  const [started, setStarted] = useState(wasOpened);
   const [petals, setPetals] = useState(false);
   const petalTimer = useRef<number>(0);
 
@@ -54,6 +67,9 @@ export default function InvitationPage({ guest, token, familySide }: { guest?: I
   }, [data, t, nm]);
 
   const greeting = guest ? t(guest.salutationNe, guest.salutationEn) : '';
+
+  const cardInput = useMemo(() => cardInputFor(data, guest ? greeting : '', side, familyList), [data, guest, greeting, side, familyList]);
+  const cardFamily = cardInput.family;
 
   const style = useMemo(() => fontVars(data.fonts) as CSSProperties, [data.fonts]);
 
@@ -100,7 +116,26 @@ export default function InvitationPage({ guest, token, familySide }: { guest?: I
           <Petals count={34} seed={11} fall="112vh" />
         </div>
       )}
-      <TraditionalPage data={data} guest={guest} token={token} greeting={greeting} side={side} familyList={familyList} />
+      <main>
+        <section className="bg-[#2b0508] px-2 py-4" aria-label={t('विवाह निमन्त्रणा पत्र', 'Wedding invitation')}>
+          <TraditionalCard data={data} lang={lang} family={cardFamily} guest={greeting} play={started} />
+        </section>
+        <DhakaBand />
+        <Hero data={data} started={started} compact />
+        <DhakaBand />
+        <Blessings data={data} />
+        <Couple data={data} />
+        <OurCouple />
+        <Gallery gallery={media.gallery} />
+        <DhakaBand />
+        <Details data={data} />
+        <Countdown data={data} />
+        {guest && greeting && <CardDownload data={data} salutation={greeting} />}
+        <Rsvp token={token} guest={guest} />
+        <MemoriesTeaser token={token} />
+      </main>
+      <DhakaBand />
+      <Footer data={data} />
     </div>
   );
 }

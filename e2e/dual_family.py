@@ -12,7 +12,7 @@ TI={'groom':side(name='निशव',fatherName='हरि',motherName='सी�
 GG={'id':'g1','token':'GroomGuestAAAAAAA','nameNe':'क','nameEn':'K','salutationNe':'श्रीमान् क','salutationEn':'K','group':'','phone':'','maxAttendees':1,'createdFrom':'invite-admin','createdAt':1,'side':'groom'}
 BG={**GG,'id':'g2','token':'BrideGuestAAAAAAA','salutationNe':'श्रीमती ख','side':'bride'}
 OLD={**GG,'id':'g3','token':'OldGuestAAAAAAAAA','salutationNe':'श्रीमान् पुरानो'}; OLD.pop('side')
-def card_png(pg):
+def _unused(pg):
     # the displayed card is the exact bitmap: return it as bytes
     return bytes(pg.evaluate("fetch(document.querySelector('[data-testid=traditional-card]').src).then(r=>r.arrayBuffer()).then(a=>Array.from(new Uint8Array(a)))"))
 with sync_playwright() as p:
@@ -40,20 +40,23 @@ with sync_playwright() as p:
     g=json.loads(pg.evaluate("localStorage.getItem('wedding_demo_family_groom_v1')")); br=json.loads(pg.evaluate("localStorage.getItem('wedding_demo_family_bride_v1')"))
     gn=[n['text'] for c in g['categories'] for n in c['names']]; bn=[n['text'] for c in br['categories'] for n in c['names']]
     ok('groom list has only groom names',gn==['ग्रूम काका'],gn); ok('bride list has only bride names',bn==['ब्राइड मामा'],bn)
-    # ---- Test 5: public family links
-    pngs={}
-    for sd,other in [('groom','ब्राइड मामा'),('bride','ग्रूम काका')]:
+    # ---- Test 5: public family links (real text now, so we can read exactly what each link shows)
+    pg.evaluate("sessionStorage.setItem('wedding_typed_v1','1')")
+    txt={}
+    for sd in ['groom','bride']:
         pg.goto(B+f'/family/{sd}'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000); pg.wait_for_timeout(400)
-        pngs[sd]=card_png(pg)
-        ok(sd+' link: no scroll',not pg.evaluate("document.documentElement.scrollHeight>innerHeight+1"))
-    ok('two family cards differ (names differ)',pngs['groom']!=pngs['bride'])
-    # guest links follow their own side; old link = groom
-    for tok,name in [('GroomGuestAAAAAAA','groom'),('BrideGuestAAAAAAA','bride'),('OldGuestAAAAAAAAA','groom')]:
-        pg.goto(B+f'/invite/{tok}'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000)
-        ok('guest link '+tok[:5]+' opens',True)
-    # general page shows no family list
-    pg.goto(B+'/'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000); gen=card_png(pg)
-    ok('general page differs from both family cards',gen!=pngs['groom'] and gen!=pngs['bride'])
+        txt[sd]=pg.inner_text('[data-testid=card-bottom]'); txt[sd+'_all']=pg.inner_text('[data-testid=traditional-card]')
+    ok('groom link shows ONLY groom names','ग्रूम काका' in txt['groom'] and 'ब्राइड मामा' not in txt['groom'],txt['groom'])
+    ok('bride link shows ONLY bride names','ब्राइड मामा' in txt['bride'] and 'ग्रूम काका' not in txt['bride'],txt['bride'])
+    strip=lambda t,n:t.replace(n,'')
+    ok('rest of the card is identical on both links (design + shared info)',txt['groom_all'].replace(txt['groom'],'')==txt['bride_all'].replace(txt['bride'],''))
+    for tok in ['GroomGuestAAAAAAA','BrideGuestAAAAAAA','OldGuestAAAAAAAAA']:
+        pg.goto(B+f'/invite/{tok}'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000); pg.wait_for_timeout(300)
+        t=pg.inner_text('[data-testid=card-bottom]')
+        want_groom = tok!='BrideGuestAAAAAAA'
+        ok('guest link '+tok[:5]+': own side list only',('ग्रूम काका' in t)==want_groom and ('ब्राइड मामा' in t)!=want_groom,t)
+    pg.goto(B+'/'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000)
+    ok('general page shows no family list',pg.locator('[data-testid=card-darshan]').count()==0)
     ok('no page errors',not errs,errs)
     ctx.close(); b.close()
 print(f'{P}/{P+F} passed')

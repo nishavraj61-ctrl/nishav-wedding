@@ -105,7 +105,7 @@ with sync_playwright() as p:
     pub.goto(B+f'/memories?preview=1&t={TOKEN}'); pub.wait_for_timeout(1000)
     ok('preview mode: uploads turned off',pub.locator('[data-testid=upload-input]').count()==0)
     # ---- invitation link carries token
-    pub.goto(B+f'/invite/{TOKEN}'); pub.evaluate("sessionStorage.setItem('wedding_opened_v1','1')"); pub.reload(); pub.wait_for_timeout(1500); pub.click('[data-testid=open-rsvp]'); pub.wait_for_timeout(400)
+    pub.goto(B+f'/invite/{TOKEN}'); pub.evaluate("sessionStorage.setItem('wedding_opened_v1','1')"); pub.reload(); pub.wait_for_timeout(1500)
     lk=pub.locator('[data-testid=memories-link]'); ok('invitation has memories link with the guest token',lk.count()==1 and TOKEN in (lk.get_attribute('href') or ''),lk.get_attribute('href'))
     lk.click(); pub.wait_for_timeout(1000); ok('link opens /memories with upload form',pub.locator('[data-testid=upload-input]').count()==1)
     # ---- admin delete reflects
