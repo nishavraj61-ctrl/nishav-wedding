@@ -304,9 +304,11 @@ export function friendlyError(err: unknown): string {
     return 'Email वा password मिलेन। (Wrong email or password.)';
   if (code === 'auth/too-many-requests') return 'धेरै पटक प्रयास भयो। केही बेरपछि फेरि प्रयास गर्नुहोस्। (Too many attempts.)';
   if (code === 'auth/network-request-failed' || code === 'unavailable') return 'इन्टरनेट जोडिएन। (No internet connection.)';
-  if (code === 'permission-denied' || code === 'storage/unauthorized')
-    return 'यो खाताले परिवर्तन गर्ने अनुमति पाएन। (This account is not allowed to edit.)';
+  if (code === 'storage/unauthorized')
+    return 'फोटो अपलोड रोकियो: Firebase Storage को rules ले अनुमति दिएन। (Storage rules refused the upload.) [storage/unauthorized]';
+  if (code === 'permission-denied')
+    return 'यो खाताले परिवर्तन गर्ने अनुमति पाएन। (This account is not allowed to edit.) [permission-denied]';
   if (msg === 'not-image') return 'कृपया फोटो फाइल छान्नुहोस्। (Please choose an image file.)';
   if (msg === 'too-big') return 'फोटो धेरै ठूलो छ (३० MB भन्दा सानो चाहिन्छ)। (Photo is too large.)';
-  return 'केही गडबड भयो। फेरि प्रयास गर्नुहोस्। (Something went wrong. Please try again.)';
+  return `केही गडबड भयो। फेरि प्रयास गर्नुहोस्। (Something went wrong. Please try again.)${code ? ` [${code}]` : ''}`;
 }

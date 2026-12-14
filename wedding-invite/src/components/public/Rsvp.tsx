@@ -3,6 +3,7 @@ import { Check, Loader2, Send } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 import { preview } from '../../lib/preview';
 import { fetchRsvp, saveRsvp, type RsvpRecord } from '../../lib/rsvp';
+import { withCode } from '../../lib/errCode';
 import type { InvitationDoc } from '../../types/guest';
 import Reveal from './Reveal';
 import SectionTitle from './SectionTitle';
@@ -82,7 +83,7 @@ export default function Rsvp({ token, guest }: Props) {
       setEditing(false);
     } catch (err) {
       console.error(err);
-      setError(t('पठाउन सकिएन। इन्टरनेट जाँचेर फेरि प्रयास गर्नुहोस्।', 'Could not send. Please check your connection and try again.'));
+      setError(withCode(t('पठाउन सकिएन। इन्टरनेट जाँचेर फेरि प्रयास गर्नुहोस्।', 'Could not send. Please check your connection and try again.'), err));
     } finally {
       setBusy(false);
     }

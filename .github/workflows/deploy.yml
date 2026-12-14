@@ -7,6 +7,9 @@ on:
       rules:
         description: 'Also deploy Firestore rules (true/false)'
         default: 'false'
+      storage:
+        description: 'Also deploy Storage rules (true/false)'
+        default: 'false'
 
 jobs:
   deploy:
@@ -39,5 +42,6 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           ONLY=hosting
           if [ "${{ github.event.inputs.rules }}" = "true" ]; then ONLY="hosting,firestore:rules"; fi
+          if [ "${{ github.event.inputs.storage }}" = "true" ]; then ONLY="$ONLY,storage"; fi
           npx -y firebase-tools@latest deploy --only "$ONLY" --project nishav-wedding --non-interactive
           rm -f "$RUNNER_TEMP/sa.json"

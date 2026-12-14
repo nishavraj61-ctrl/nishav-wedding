@@ -14,7 +14,7 @@ export default function MemoryUpload({ token, guestName }: { token: string; gues
   const [caption, setCaption] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState({ i: 0, n: 0, p: 0 });
-  const [result, setResult] = useState<{ ok: number; failed: string[] } | null>(null);
+  const [result, setResult] = useState<{ ok: number; failed: string[]; codes?: string[] } | null>(null);
   const [error, setError] = useState('');
 
   const pick = (list: FileList | null) => {
@@ -90,7 +90,7 @@ export default function MemoryUpload({ token, guestName }: { token: string; gues
               {t(`धन्यवाद! ${result.ok} फाइल पठाइयो। स्वीकृत भएपछि देखिनेछ।`, `Thank you! ${result.ok} file(s) sent. They will appear once approved.`)}
             </p>
           )}
-          {result && result.failed.length > 0 && <p className="font-body text-red-200" role="alert">{t('यी पठाउन सकिएन: ', 'Could not upload: ')}{result.failed.join(', ')}</p>}
+          {result && result.failed.length > 0 && <p className="font-body text-red-200" role="alert">{t('यी पठाउन सकिएन: ', 'Could not upload: ')}{result.failed.join(', ')}{result.codes && result.codes.length > 0 ? ` [${result.codes.join(', ')}]` : ''}</p>}
           {error && <p className="font-body text-red-200" role="alert">{error}</p>}
         </div>
       )}

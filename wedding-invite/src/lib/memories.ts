@@ -1,6 +1,7 @@
 import { backendReady, firebaseApp } from './backend';
 import { blobToDataUrl, resizeToJpeg } from './image';
 import { newId } from './media';
+import { errCode } from './errCode';
 import { preview } from './preview';
 import { MAX_GUEST_FILES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, MEMORY_ALBUMS, type AlbumId, type MemoryItem, type Submission, type VideoType } from '../types/memories';
 
@@ -335,6 +336,8 @@ export async function rejectSubmission(s: Submission): Promise<void> {
 export interface GuestResult {
   ok: number;
   failed: string[];
+  /** Firebase error codes of the failures (e.g. storage/unauthorized), for diagnosis. */
+  codes: string[];
 }
 
 /**
@@ -345,6 +348,7 @@ export async function submitGuestFiles(token: string, files: File[], by: string,
   if (preview.on) throw new Error('preview');
   const list = files.slice(0, MAX_GUEST_FILES);
   const failed: string[] = [];
+  const codes: string[] = [];
   let ok = 0;
   for (let i = 0; i < list.length; i++) {
     const file = list[i];
@@ -362,10 +366,12 @@ export async function submitGuestFiles(token: string, files: File[], by: string,
     } catch (err) {
       console.warn('guest upload failed', err);
       failed.push(file.name);
+      const c = errCode(err);
+      if (c && !codes.includes(c)) codes.push(c);
     }
   }
   onProgress(list.length, list.length, 1);
-  return { ok, failed };
+  return { ok, failed, codes };
 }
 
 export function memoryError(err: unknown): string {
