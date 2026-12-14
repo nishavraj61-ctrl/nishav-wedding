@@ -25,6 +25,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<InvitationPage />} />
       <Route path="/invite/:token" element={<InvitePage />} />
+      <Route path="/family/groom" element={<InvitationPage familySide="groom" />} />
+      <Route path="/family/bride" element={<InvitationPage familySide="bride" />} />
       <Route
         path="/admin"
         element={

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, Camera, Crown, ScrollText, Check, Copy, ExternalLink, Heart, ImagePlus, Loader2, LogOut, MessageSquareText, Phone, Sparkles, Type, Users, X } from 'lucide-react';
+import { Calendar, Camera, Crown, Link2, ScrollText, UsersRound, Check, Copy, ExternalLink, Heart, ImagePlus, Loader2, LogOut, MessageSquareText, Phone, Sparkles, Type, Users, X } from 'lucide-react';
 import { backendReady } from '../../lib/backend';
 import { prepareForSave } from '../../lib/adminSave';
 import { FONT_OPTIONS, loadFonts } from '../../lib/fonts';
@@ -14,6 +14,8 @@ import EventsEditor from './EventsEditor';
 import FontsEditor from './FontsEditor';
 import PhotoField from './PhotoField';
 import { DesignEditor, FamilyEditor } from './TraditionalEditor';
+import FamilyListEditor from './FamilyListEditor';
+import LinkManager from './LinkManager';
 import { BiField, btnGhost, btnPrimary, Section, TextField, Toast, type ToastState } from './ui';
 
 /** Compare two invitations ignoring key order. */
@@ -213,6 +215,16 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
 
         <Section title="निमन्त्रणा व्यवस्थापन → जानकारी → पारिवारिक विवरण" hint="वर-वधू पक्षको परिवार, कार्यक्रम र निमन्त्रणा पाठ (सबै ऐच्छिक)" icon={ScrollText}>
           <FamilyEditor value={draft.traditionalInvitation} onChange={(traditionalInvitation) => update({ traditionalInvitation })} />
+        </Section>
+
+        <Section title="निमन्त्रणा व्यवस्थापन → जानकारी → दर्शनाभिलाषी र प्रार्थी" hint="दुलहा पक्ष र दुलही पक्षको छुट्टाछुट्टै सूची" icon={UsersRound}>
+          {(user.side === 'groom' ? (['groom', 'bride'] as const) : (['bride', 'groom'] as const)).map((sd) => (
+              <FamilyListEditor key={sd} side={sd} canEdit={sd === user.side || user.full === true} onNotice={(k, m) => say(k, m)} />
+          ))}
+        </Section>
+
+        <Section title="निमन्त्रणा व्यवस्थापन → Link व्यवस्थापन" hint="दुलहा पक्ष र दुलही पक्षको निमन्त्रणा Link" icon={Link2}>
+          <LinkManager mySide={user.side} />
         </Section>
 
         <Section title="निमन्त्रणा व्यवस्थापन → डिजाइन → परम्परागत निमन्त्रणा पत्र" hint="रङ्ग, फन्ट, सजावट र प्रिभ्यू" icon={Crown}>

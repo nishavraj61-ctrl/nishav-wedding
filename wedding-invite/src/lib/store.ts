@@ -3,6 +3,7 @@ import { backendReady, firebaseApp } from './backend';
 import { DEFAULT_INVITATION } from './defaults';
 import { blobToDataUrl, resizeToJpeg } from './image';
 import { mergeInvitation } from './merge';
+import { DARSHAN_DOC, emptyFamilyList, mergeFamilyList, type FamilyList } from './family';
 import type { InvitationData } from '../types/invitation';
 
 /**
@@ -16,6 +17,8 @@ export interface AdminUser {
   email: string;
   demo: boolean;
   side: Side;
+  /** admins/<uid>.full = true: may edit both families' lists (default: only their own family's). */
+  full?: boolean;
 }
 
 const DEMO_DATA_KEY = 'wedding_demo_data_v1';
@@ -101,6 +104,75 @@ export async function saveInvitation(data: InvitationData): Promise<void> {
   await setDoc(doc(getFirestore(firebaseApp()), 'invitation', 'main'), { ...clean, updatedAt: serverTimestamp() });
 }
 
+/* ------------------------------------------------------------------ each family's own list (darshanabhilashi + prarthi) */
+
+const demoFamilyKey = (side: Side) => `wedding_demo_family_${side}_v1`;
+const familyListeners = new Set<() => void>();
+const memoryFamily: Partial<Record<Side, FamilyList>> = {};
+
+export function getDemoFamily(side: Side): FamilyList {
+  try {
+    const raw = localStorage.getItem(demoFamilyKey(side));
+    if (raw) return mergeFamilyList(JSON.parse(raw));
+  } catch {
+    /* fall through */
+  }
+  return memoryFamily[side] ?? emptyFamilyList();
+}
+
+/** Live list of ONE family. A guest page only ever subscribes to its own side. */
+export function subscribeFamily(side: Side, onData: (l: FamilyList) => void, onError: (e: unknown) => void): () => void {
+  if (!backendReady) {
+    const push = () => onData(getDemoFamily(side));
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === demoFamilyKey(side)) push();
+    };
+    push();
+    familyListeners.add(push);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      familyListeners.delete(push);
+      window.removeEventListener('storage', onStorage);
+    };
+  }
+  let cancelled = false;
+  let unsub: () => void = () => {};
+  void (async () => {
+    try {
+      const { doc, getFirestore, onSnapshot } = await import('firebase/firestore');
+      if (cancelled) return;
+      unsub = onSnapshot(
+        doc(getFirestore(firebaseApp()), 'invitation', DARSHAN_DOC[side]),
+        (snap) => onData(snap.exists() ? mergeFamilyList(snap.data()) : emptyFamilyList()),
+        (err) => onError(err),
+      );
+    } catch (err) {
+      onError(err);
+    }
+  })();
+  return () => {
+    cancelled = true;
+    unsub();
+  };
+}
+
+/** Saves one family's list in its own document, so Firestore rules can give each family's admin write access to its own only. */
+export async function saveFamily(side: Side, list: FamilyList): Promise<void> {
+  const clean = JSON.parse(JSON.stringify(list)) as FamilyList;
+  if (!backendReady) {
+    memoryFamily[side] = clean;
+    try {
+      localStorage.setItem(demoFamilyKey(side), JSON.stringify(clean));
+    } catch {
+      /* memory only */
+    }
+    familyListeners.forEach((fn) => fn());
+    return;
+  }
+  const { doc, getFirestore, serverTimestamp, setDoc } = await import('firebase/firestore');
+  await setDoc(doc(getFirestore(firebaseApp()), 'invitation', DARSHAN_DOC[side]), { side, ...clean, updatedAt: serverTimestamp() });
+}
+
 /* ------------------------------------------------------------------ photos */
 
 /** Shrinks the photo, uploads it, and returns the URL to store in the invitation. */
@@ -139,13 +211,13 @@ export function setDemoSide(side: Side): void {
   authListeners.forEach((fn) => fn());
 }
 
-async function fetchAdminSide(uid: string): Promise<Side> {
+async function fetchAdminSide(uid: string): Promise<{ side: Side; full: boolean }> {
   try {
     const { doc, getDoc, getFirestore } = await import('firebase/firestore');
     const snap = await getDoc(doc(getFirestore(firebaseApp()), 'admins', uid));
-    return asSide(snap.exists() ? snap.data().side : undefined);
+    return { side: asSide(snap.exists() ? snap.data().side : undefined), full: snap.exists() && snap.data().full === true };
   } catch {
-    return 'groom';
+    return { side: 'groom', full: false };
   }
 }
 
@@ -176,10 +248,10 @@ export function subscribeAuth(onUser: (u: AdminUser | null) => void, onError: (e
           if (!u) return onUser(null);
           // the admin's side is stored on their admins/<uid> record; no side there = the groom's side
           setOwner(u.uid);
-          void fetchAdminSide(u.uid).then((side) => {
+          void fetchAdminSide(u.uid).then(({ side, full }) => {
             setSide(side);
             setOwner(u.uid);
-            onUser({ email: u.email ?? '', demo: false, side });
+            onUser({ email: u.email ?? '', demo: false, side, full });
           });
         },
         (err) => onError(err),

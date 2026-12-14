@@ -2,6 +2,8 @@ import { loadFonts, resolveFont } from './fonts';
 import { loadCouple } from './cardImage';
 import { DEFAULT_BLESSING, PRESETS, eventLines, familySentence, num } from './traditional';
 import type { InvitationData, TraditionalInvitation } from '../types/invitation';
+import { prarthiLines, visibleCategories, type FamilyList } from './family';
+import type { Side } from './side';
 
 /** Fixed portrait page. Preview and downloads are the same bitmap, so they can never differ. */
 export const CARD_W = 1200;
@@ -24,6 +26,8 @@ export interface TraditionalLayoutInput {
   trad: TraditionalInvitation;
   /** personalised guest line, e.g. "आदरणीय राम जी" — empty for none */
   guest: string;
+  /** Only the viewing family's own part. The other family's names/contact never get here. */
+  family: { side: Side | null; darshan: { title: string; names: string[] }[]; prarthi: string[]; prarthiContact: string };
 }
 
 function wrap(ctx: Ctx, text: string, maxWidth: number): string[] {
@@ -107,17 +111,16 @@ interface Palette {
   gold: string;
 }
 
-/** The "सादर निमन्त्रक" lines: each side's parents, only when something is filled. */
-export function inviterLines(t: TraditionalInvitation): string[] {
-  const one = (s: TraditionalInvitation['groom']) => {
-    const f = s.fatherName.trim();
-    const m = s.motherName.trim();
-    const father = f ? (s.fatherStatus === 'late' ? `स्व. ${f}` : `श्री ${f}`) : '';
-    const mother = m ? `श्रीमती ${m}` : '';
-    const parents = father && mother ? `${father} तथा ${mother}` : father || mother;
-    return parents ? `${parents} परिवार` : s.name.trim() ? `श्री ${s.name.trim()} परिवार` : '';
-  };
-  return [one(t.groom), one(t.bride)].filter(Boolean);
+/** The family's own parents line for the prarthi block (only that side's, never the other family's). */
+export function parentsLine(t: TraditionalInvitation, side: Side | null): string {
+  if (!side) return '';
+  const s = side === 'groom' ? t.groom : t.bride;
+  const f = s.fatherName.trim();
+  const m = s.motherName.trim();
+  const father = f ? (s.fatherStatus === 'late' ? `स्व. ${f}` : `श्री ${f}`) : '';
+  const mother = m ? `श्रीमती ${m}` : '';
+  const parents = father && mother ? `${father} तथा ${mother}` : father || mother;
+  return parents ? `${parents} परिवार` : s.name.trim() ? `श्री ${s.name.trim()} परिवार` : '';
 }
 
 /**
@@ -164,16 +167,55 @@ function layout(ctx: Ctx, input: TraditionalLayoutInput, pal: Palette, family: s
   line(familySentence(trad), 34 * bs, pal.text, 0.6);
   line('शुभ-विवाह', 92 * ts, pal.gold, 0.3);
 
+  // bottom band, like the printed card: कार्यक्रम (left) | दर्शनाभिलाषी (middle) | प्रार्थी (right)
+  type Item = { text: string; size: number; color: string };
+  const cols: Item[][] = [];
   const ev = eventLines(trad.details, d);
-  if (ev.length) {
-    line('विवाह कार्यक्रम', 40 * ts, pal.gold, 0.3);
-    for (const e of ev) line(e.label ? `${e.label}: ${e.value}` : e.value, 32 * bs, pal.text, 0.25);
-    y += 10 * sp * k;
+  if (ev.length) cols.push([{ text: 'विवाह कार्यक्रम', size: 34 * ts, color: pal.gold }, ...ev.map((e) => ({ text: e.label ? `${e.label}: ${e.value}` : e.value, size: 26 * bs, color: pal.text }))]);
+  if (input.family.darshan.length) {
+    const items: Item[] = [{ text: 'दर्शनाभिलाषी', size: 34 * ts, color: pal.gold }];
+    for (const c of input.family.darshan) {
+      if (c.title) items.push({ text: c.title, size: 22 * bs, color: pal.gold });
+      items.push({ text: c.names.join(', '), size: 26 * bs, color: pal.text });
+    }
+    cols.push(items);
   }
-  const inv = inviterLines(trad);
-  if (inv.length) {
-    line('सादर निमन्त्रक:', 34 * ts, pal.gold, 0.2);
-    for (const l of inv) line(l, 32 * bs, pal.text, 0.2);
+  const pr = [...input.family.prarthi, ...(input.family.prarthiContact ? [input.family.prarthiContact] : [])];
+  if (pr.length) cols.push([{ text: 'प्रार्थी', size: 34 * ts, color: pal.gold }, ...pr.map((t) => ({ text: t, size: 26 * bs, color: pal.text }))]);
+  if (cols.length) {
+    const gap = 36;
+    const colW = (maxW - gap * (cols.length - 1)) / cols.length;
+    const laid = cols.map((items) =>
+      items.map((it) => {
+        ctx.font = `400 ${Math.round(it.size)}px ${family}`;
+        const lines = wrap(ctx, it.text, colW);
+        return { ...it, lines, h: it.size * 1.38 * lines.length + it.size * 0.25 * sp };
+      }),
+    );
+    const bandH = Math.max(...laid.map((c) => c.reduce((a, it) => a + it.h, 0)));
+    laid.forEach((items, ci) => {
+      const cx = 140 + ci * (colW + gap) + colW / 2;
+      let yy = y;
+      for (const it of items) {
+        if (paint) {
+          ctx.font = `400 ${Math.round(it.size)}px ${family}`;
+          ctx.fillStyle = it.color;
+          it.lines.forEach((l, li) => ctx.fillText(l, cx, yy + it.size + li * it.size * 1.38));
+        }
+        yy += it.h;
+      }
+      if (paint && ci > 0) {
+        ctx.strokeStyle = pal.gold;
+        ctx.globalAlpha = 0.5;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(140 + ci * (colW + gap) - gap / 2, y + 4);
+        ctx.lineTo(140 + ci * (colW + gap) - gap / 2, y + bandH);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    });
+    y += bandH;
   }
   return y;
 }
@@ -238,10 +280,21 @@ export async function renderTraditionalCard(input: TraditionalLayoutInput, forma
   return { blob, fits, scale };
 }
 
-export function cardInputFor(data: InvitationData, guestSalutation: string): TraditionalLayoutInput {
+/** Builds the card input for ONE family (side). The other family's list is never passed in. */
+export function cardInputFor(data: InvitationData, guestSalutation: string, side: Side | null = null, list?: FamilyList): TraditionalLayoutInput {
   const trad = data.traditionalInvitation;
   const guest = guestSalutation.trim();
-  return { trad, guest: guest ? num(guest, trad.design) : '' };
+  const own = side && list ? list : null;
+  return {
+    trad,
+    guest: guest ? num(guest, trad.design) : '',
+    family: {
+      side,
+      darshan: own ? visibleCategories(own) : [],
+      prarthi: own ? (prarthiLines(own.prarthi).length ? prarthiLines(own.prarthi) : [parentsLine(trad, side)].filter(Boolean)) : [],
+      prarthiContact: own ? own.prarthi.contact.trim() : '',
+    },
+  };
 }
 
 export { DEFAULT_BLESSING };

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Download, MailCheck, X } from 'lucide-react';
 import { cardInputFor, renderTraditionalCard } from '../../lib/traditionalCard';
 import { useLang } from '../../lib/lang';
+import type { FamilyList } from '../../lib/family';
+import type { Side } from '../../lib/side';
 import type { InvitationDoc } from '../../types/guest';
 import type { InvitationData } from '../../types/invitation';
 import Rsvp from './Rsvp';
@@ -9,9 +11,9 @@ import MemoriesTeaser from './MemoriesTeaser';
 import TraditionalCardView from './TraditionalCardView';
 
 /** What guests see after the curtain: only the traditional card, on one portrait page. */
-export default function TraditionalPage({ data, guest, token, greeting }: { data: InvitationData; guest?: InvitationDoc; token?: string; greeting: string }) {
+export default function TraditionalPage({ data, guest, token, greeting, side, familyList }: { data: InvitationData; guest?: InvitationDoc; token?: string; greeting: string; side: Side | null; familyList: FamilyList }) {
   const { t } = useLang();
-  const input = useMemo(() => cardInputFor(data, guest ? greeting : ''), [data, guest, greeting]);
+  const input = useMemo(() => cardInputFor(data, guest ? greeting : '', side, familyList), [data, guest, greeting, side, familyList]);
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
 

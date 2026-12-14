@@ -11,7 +11,8 @@ import { useMedia } from '../hooks/useMedia';
 import Opening from '../components/public/Opening';
 import { preview } from '../lib/preview';
 import type { InvitationDoc } from '../types/guest';
-import { visibleEvents } from '../lib/side';
+import { asSide, visibleEvents, type Side } from '../lib/side';
+import { useFamilyList } from '../hooks/useFamilyList';
 
 const OPENED_KEY = 'wedding_opened_v1';
 
@@ -24,14 +25,17 @@ function wasOpened(): boolean {
   }
 }
 
-export default function InvitationPage({ guest, token }: { guest?: InvitationDoc; token?: string }) {
+export default function InvitationPage({ guest, token, familySide }: { guest?: InvitationDoc; token?: string; familySide?: Side }) {
+  // which family's darshanabhilashi list this visitor sees: the guest's own side, else the family link's side, else none
+  const side: Side | null = guest ? asSide(guest.side) : (familySide ?? null);
   const { data: fullData, loading, error } = useInvitation();
   // each guest sees the shared events and the events of their own side only
   const data = useMemo(() => {
-    const events = visibleEvents(fullData.events, guest ? guest.side : null);
+    const events = visibleEvents(fullData.events, side);
     const countdownEventId = events.some((e) => e.id === fullData.countdownEventId) ? fullData.countdownEventId : (events[0]?.id ?? '');
     return { ...fullData, events, countdownEventId };
-  }, [fullData, guest]);
+  }, [fullData, side]);
+  const { list: familyList } = useFamilyList(side);
   const media = useMedia();
   const { t, nm } = useLang();
   const [opened, setOpened] = useState(wasOpened);
@@ -96,7 +100,7 @@ export default function InvitationPage({ guest, token }: { guest?: InvitationDoc
           <Petals count={34} seed={11} fall="112vh" />
         </div>
       )}
-      <TraditionalPage data={data} guest={guest} token={token} greeting={greeting} />
+      <TraditionalPage data={data} guest={guest} token={token} greeting={greeting} side={side} familyList={familyList} />
     </div>
   );
 }

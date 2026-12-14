@@ -15,6 +15,7 @@ node serve.mjs >/tmp/serve.log 2>&1 & S1=$!
 ( cd wedding-invite && npx vite preview --port 4190 --strictPort >/tmp/preview.log 2>&1 ) & S2=$!
 sleep 3
 for T in memories; do python3 e2e/$T.py /tmp/reg_$T | tee /tmp/e2e_$T.log | grep -E "FAIL|passed" ; { grep -q "^FAIL" /tmp/e2e_$T.log || ! grep -q "passed" /tmp/e2e_$T.log; } && FAIL=1; done
+python3 e2e/dual_family.py | tee /tmp/e2e_df.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_df.log || ! grep -q "passed" /tmp/e2e_df.log; } && FAIL=1
 python3 e2e/traditional.py | tee /tmp/e2e_trad.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_trad.log || ! grep -q "passed" /tmp/e2e_trad.log; } && FAIL=1
 python3 e2e/status_lists.py | tee /tmp/e2e_sl.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_sl.log || ! grep -q "passed" /tmp/e2e_sl.log; } && FAIL=1
 python3 e2e/expenses.py | tee /tmp/e2e_ex.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_ex.log || ! grep -q "passed" /tmp/e2e_ex.log; } && FAIL=1

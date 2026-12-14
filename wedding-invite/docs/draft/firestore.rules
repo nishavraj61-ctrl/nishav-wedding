@@ -13,9 +13,23 @@ service cloud.firestore {
     // list/read/change the records whose owner is their own uid. (The `side` field stays for the invitation's own use.)
 
     // Public wedding content: anyone reads, only admin writes.
+    // (The two family lists live in their own documents below, so each family's admin can be limited to its own.)
     match /invitation/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdmin() && id != 'darshan-groom' && id != 'darshan-bride';
+    }
+
+    // Each family's darshanabhilashi + prarthi list. Public read (the guest page of that family shows it);
+    // write only by an admin of THAT side, or by an admin marked full (admins/<uid>.full == true).
+    function adminRec() { return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data; }
+    function mayEditFamily(side) { return isAdmin() && (adminRec().get('full', false) == true || adminRec().get('side', 'groom') == side); }
+    match /invitation/darshan-groom {
+      allow read: if true;
+      allow write: if mayEditFamily('groom') && request.resource.data.side == 'groom';
+    }
+    match /invitation/darshan-bride {
+      allow read: if true;
+      allow write: if mayEditFamily('bride') && request.resource.data.side == 'bride';
     }
 
     // Private records: admin only.

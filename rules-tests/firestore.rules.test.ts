@@ -275,3 +275,34 @@ describe('default deny for collections with no rule yet', () => {
     }
   });
 });
+
+describe('each family edits only its own darshanabhilashi list', () => {
+  const L = (side: string) => ({ side, categories: [], prarthi: { lines: '', contact: '' } });
+  it('anyone can read both lists (the guest page of a family shows its own)', async () => {
+    await assertSucceeds(getDoc(doc(anon(), 'invitation/darshan-groom')));
+    await assertSucceeds(getDoc(doc(anon(), 'invitation/darshan-bride')));
+  });
+  it('public and strangers cannot write', async () => {
+    await assertFails(setDoc(doc(anon(), 'invitation/darshan-groom'), L('groom')));
+    await assertFails(setDoc(doc(stranger(), 'invitation/darshan-bride'), L('bride')));
+  });
+  it('groom admin writes the groom list only', async () => {
+    await assertSucceeds(setDoc(doc(admin(), 'invitation/darshan-groom'), L('groom')));
+    await assertFails(setDoc(doc(admin(), 'invitation/darshan-bride'), L('bride')));
+    await assertFails(setDoc(doc(admin(), 'invitation/darshan-groom'), L('bride'))); // wrong side marker
+  });
+  it('bride admin writes the bride list only', async () => {
+    await assertSucceeds(setDoc(doc(brideAdmin(), 'invitation/darshan-bride'), L('bride')));
+    await assertFails(setDoc(doc(brideAdmin(), 'invitation/darshan-groom'), L('groom')));
+  });
+  it('both admins can still change shared wedding info (invitation/main)', async () => {
+    await assertSucceeds(updateDoc(doc(admin(), 'invitation/main'), { a: 1 }));
+    await assertSucceeds(updateDoc(doc(brideAdmin(), 'invitation/main'), { a: 2 }));
+  });
+  it('a full admin (admins/<uid>.full = true) may edit both', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'admins/fullUid'), { ok: true, side: 'groom', full: true }));
+    const full = env.authenticatedContext('fullUid').firestore();
+    await assertSucceeds(setDoc(doc(full, 'invitation/darshan-groom'), L('groom')));
+    await assertSucceeds(setDoc(doc(full, 'invitation/darshan-bride'), L('bride')));
+  });
+});
