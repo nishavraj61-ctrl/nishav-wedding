@@ -13,7 +13,7 @@ import BlessingsEditor from './BlessingsEditor';
 import EventsEditor from './EventsEditor';
 import FontsEditor from './FontsEditor';
 import PhotoField from './PhotoField';
-import { DesignEditor, FamilyEditor } from './TraditionalEditor';
+import { DesignEditor, FamilyEditor, TextEditor } from './TraditionalEditor';
 import FamilyListEditor from './FamilyListEditor';
 import LinkManager from './LinkManager';
 import { BiField, btnGhost, btnPrimary, Section, TextField, Toast, type ToastState } from './ui';
@@ -225,6 +225,10 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
 
         <Section title="निमन्त्रणा व्यवस्थापन → Link व्यवस्थापन" hint="दुलहा पक्ष र दुलही पक्षको निमन्त्रणा Link" icon={Link2}>
           <LinkManager mySide={user.side} />
+        </Section>
+
+        <Section title="निमन्त्रणा व्यवस्थापन → डिजाइन → निमन्त्रणा पाठ" hint="तयारी वाक्य सम्पादन, थप र मेट्ने (नेपाली र English छुट्टै)" icon={ScrollText}>
+          <TextEditor value={draft.traditionalInvitation} data={draft} onChange={(traditionalInvitation) => update({ traditionalInvitation })} />
         </Section>
 
         <Section title="निमन्त्रणा व्यवस्थापन → डिजाइन → परम्परागत निमन्त्रणा पत्र" hint="रङ्ग, फन्ट, सजावट र प्रिभ्यू" icon={Crown}>

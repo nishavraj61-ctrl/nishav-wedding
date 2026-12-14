@@ -1,5 +1,8 @@
 import type { FamilySide, TraditionalDesign, TraditionalDetails, TraditionalInvitation } from '../types/invitation';
 import { toDevanagari } from './format';
+import { DEFAULT_AFTER, DEFAULT_BEFORE, DEFAULT_TEXTS, effective, emptyTexts, fillTemplate, mergeTexts, type TextLang } from './cardText';
+
+export { DEFAULT_AFTER, DEFAULT_BEFORE };
 
 export const emptySide = (): FamilySide => ({ name: '', fatherName: '', fatherStatus: 'alive', motherName: '', address: '', extra: '' });
 
@@ -14,7 +17,7 @@ export const DEFAULT_DESIGN: TraditionalDesign = {
 };
 
 export const emptyTraditional = (): TraditionalInvitation => ({
-  groom: emptySide(), bride: emptySide(), details: emptyDetails(), invitationMessage: '', design: { ...DEFAULT_DESIGN },
+  groom: emptySide(), bride: emptySide(), details: emptyDetails(), invitationMessage: '', design: { ...DEFAULT_DESIGN }, texts: emptyTexts(),
 });
 
 export const PRESETS: Record<TraditionalDesign['preset'], { label: string; bg: string; border: string; text: string; gold: string }> = {
@@ -32,61 +35,51 @@ function fatherLabel(s: FamilySide, honorific = 'श्री'): string {
   return s.fatherStatus === 'late' ? `स्व. ${n}` : `${honorific} ${n}`;
 }
 
-/** Groom sentence part. Returns '' if the side has nothing at all. */
-export function groomPart(s: FamilySide): string {
-  const name = cap(s.name);
-  const father = fatherLabel(s);
+type Texts = TraditionalInvitation['texts'] | undefined;
+
+function parentsNe(s: FamilySide, honorific: string): string {
+  const father = fatherLabel(s, honorific);
   const mother = cap(s.motherName);
-  const parents = father && mother ? `${father} तथा श्रीमती ${mother}` : father ? father : mother ? `श्रीमती ${mother}` : '';
-  const addr = cap(s.address);
-  const extra = cap(s.extra);
-  const lead = name ? `हाम्रा आयुष्मान सुपुत्र श्री ${name}` : parents ? 'हाम्रा आयुष्मान सुपुत्र' : '';
-  const paren = parents ? ` (सुपुत्र: ${parents})` : '';
-  const tail = addr ? ` ${addr} निवासी` : '';
-  const ex = extra ? ` ${extra}` : '';
-  return clean(`${lead}${paren}${ex}${tail}`);
+  return father && mother ? `${father} तथा श्रीमती ${mother}` : father || (mother ? `श्रीमती ${mother}` : '');
+}
+
+const sideVars = (s: FamilySide, honorific: string) => ({ name: cap(s.name), parents: parentsNe(s, honorific), address: cap(s.address), extra: cap(s.extra) });
+
+/** Groom sentence part (wording from the template; '' if the side has nothing at all). */
+export function groomPart(s: FamilySide, texts?: Texts): string {
+  return fillTemplate(effective(texts, 'ne', 'groom'), sideVars(s, 'श्री'));
 }
 
 /** Bride sentence part. Adapts when the bride's own name is missing. */
-export function bridePart(s: FamilySide): string {
-  const name = cap(s.name);
-  const father = fatherLabel(s, 'श्रीमान्');
-  const mother = cap(s.motherName);
-  const parents = father && mother ? `${father} तथा श्रीमती ${mother}` : father ? father : mother ? `श्रीमती ${mother}` : '';
-  const addr = cap(s.address);
-  const extra = cap(s.extra);
-  let core = '';
-  if (parents && name) core = `${parents} की आयुष्मती सुपुत्री सुश्री ${name}`;
-  else if (parents) core = `${parents} की आयुष्मती सुपुत्री`;
-  else if (name) core = `आयुष्मती सुश्री ${name}`;
-  if (!core && !addr && !extra) return '';
-  const ex = extra ? ` ${extra}` : '';
-  const tail = addr ? ` ${addr} निवासी` : '';
-  return clean(`${core}${ex}${tail}`);
+export function bridePart(s: FamilySide, texts?: Texts): string {
+  return fillTemplate(effective(texts, 'ne', 'bride'), sideVars(s, 'श्रीमान्'));
 }
 
-const LINK = 'का साथ ';
-const DEFAULT_BEFORE = 'सु-सम्पन्न हुने';
-const DEFAULT_AFTER = 'को सुखद उपलक्ष्यमा वर-वधूलाई शुभ-आशीर्वाद प्रदान गरिदिनुहुन यहाँको गरिमामय उपस्थितिका लागि हार्दिक निमन्त्रणा गर्दछौँ।';
 export const DEFAULT_BLESSING = `${DEFAULT_BEFORE} शुभ-विवाह ${DEFAULT_AFTER}`;
 
+type FamilyInput = Pick<TraditionalInvitation, 'groom' | 'bride' | 'invitationMessage'> & { texts?: TraditionalInvitation['texts'] };
+
 /** The same sentence split around the big "शुभ विवाह" of the card: text above it, text below it. */
-export function familyParts(t: Pick<TraditionalInvitation, 'groom' | 'bride' | 'invitationMessage'>): { before: string; after: string; names: string[] } {
-  const g = groomPart(t.groom);
-  const b = bridePart(t.bride);
+export function familyParts(t: FamilyInput): { before: string; after: string; names: string[] } {
+  const g = groomPart(t.groom, t.texts);
+  const b = bridePart(t.bride, t.texts);
   const custom = clean(t.invitationMessage).replace(/^का साथ\s*/, '');
-  const before = clean([g, b ? `${b} ${LINK.trim()}` : '', !custom && (g || b) ? DEFAULT_BEFORE : ''].filter(Boolean).join(' '));
-  const after = custom || DEFAULT_AFTER;
+  const mb = effective(t.texts, 'ne', 'mainBefore');
+  // old behaviour kept: a custom invitation message replaces the default "सु-सम्पन्न हुने" unless the admin edited it
+  const mainBefore = typeof t.texts?.ne.values.mainBefore === 'string' ? mb : custom ? '' : mb;
+  const before = clean([g, b, g || b ? mainBefore : ''].filter(Boolean).join(' '));
+  const ma = t.texts?.ne.values.mainAfter;
+  const after = typeof ma === 'string' ? clean(ma) : custom || DEFAULT_AFTER;
   return { before, after, names: [clean(t.groom.name), clean(t.bride.name)].filter(Boolean) };
 }
 
 /** The full dynamic family-introduction sentence. Missing parts disappear cleanly. */
-export function familySentence(t: Pick<TraditionalInvitation, 'groom' | 'bride' | 'invitationMessage'>): string {
-  const g = groomPart(t.groom);
-  const b = bridePart(t.bride);
-  const msg = clean(t.invitationMessage).replace(/^का साथ\s*/, '') || DEFAULT_BLESSING;
-  const parts = [g, b ? `${b} ${LINK.trim()}` : '', msg].filter(Boolean);
-  return clean(parts.join(' '));
+export function familySentence(t: FamilyInput): string {
+  const p = familyParts(t);
+  const wedding = effective(t.texts, 'ne', 'wedding');
+  // nobody filled in: the plain message (as before) still starts with the default lead-in
+  const before = p.before || (typeof t.texts?.ne.values.mainBefore === 'string' ? effective(t.texts, 'ne', 'mainBefore') : clean(t.invitationMessage) ? '' : DEFAULT_BEFORE);
+  return clean([before, wedding, p.after].filter(Boolean).join(' '));
 }
 
 export const num = (v: string, d: TraditionalDesign): string => (d.numerals === 'nepali' ? toDevanagari(v) : v.replace(/[०-९]/g, (c) => String('०१२३४५६७८९'.indexOf(c))));
@@ -133,6 +126,7 @@ export function mergeTraditional(raw: unknown): TraditionalInvitation {
     bride: mergeSide(o.bride),
     details,
     invitationMessage: str(o.invitationMessage),
+    texts: mergeTexts(o.texts),
     design: {
       preset: des.preset === 'royal-maroon' ? 'royal-maroon' : 'red-gold',
       bgColor: /^#[0-9a-f]{6}$/i.test(str(des.bgColor)) ? str(des.bgColor) : '',
@@ -159,21 +153,16 @@ function enParents(s: FamilySide): string {
   return father && mother ? `${father} and ${mother}` : father || mother;
 }
 
-/** English sentence around the big "Auspicious Wedding". Names/addresses stay exactly as the admin typed them. */
-export function familyPartsEn(t: Pick<TraditionalInvitation, 'groom' | 'bride' | 'invitationMessage'>): { before: string; after: string; names: string[] } {
-  const side = (s: FamilySide, child: string) => {
-    const name = clean(s.name);
-    const par = enParents(s);
-    const addr = clean(s.address);
-    const extra = clean(s.extra);
-    const core = name ? `${child} ${name}` : par ? child : '';
-    if (!core && !par && !addr && !extra) return '';
-    return clean(`${core}${par ? ` (${child === 'our dear son' ? 'son' : 'daughter'} of ${par})` : ''}${extra ? `, ${extra}` : ''}${addr ? `, of ${addr}` : ''}`);
-  };
-  const g = side(t.groom, 'our dear son');
-  const b = side(t.bride, 'dear daughter');
+/** English sentence around the big "Shubha Vivaha". Names/addresses stay exactly as the admin typed them. */
+export function familyPartsEn(t: FamilyInput): { before: string; after: string; names: string[] } {
+  const vars = (s: FamilySide) => ({ name: clean(s.name), parents: enParents(s), address: clean(s.address), extra: clean(s.extra) });
+  const g = fillTemplate(effective(t.texts, 'en', 'groom'), vars(t.groom));
+  const b = fillTemplate(effective(t.texts, 'en', 'bride'), vars(t.bride));
   const cap1 = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-  const before = clean([g ? cap1(g) : '', b ? `${g ? 'with ' : ''}${g ? b : cap1(b)}` : '', g || b ? 'will be joined in the auspicious' : ''].filter(Boolean).join(' '));
-  const after = 'We warmly invite you to grace the occasion with your presence and bless the couple.';
+  const before = cap1(clean([g, b, g || b ? effective(t.texts, 'en', 'mainBefore') : ''].filter(Boolean).join(' ')));
+  const after = clean(effective(t.texts, 'en', 'mainAfter'));
   return { before, after, names: [clean(t.groom.name), clean(t.bride.name)].filter(Boolean) };
 }
+
+export type { TextLang };
+export { DEFAULT_TEXTS };

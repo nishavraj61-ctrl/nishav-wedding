@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { categoryTitleEn } from '../../../lib/family';
 import { loadFonts, resolveFont } from '../../../lib/fonts';
 import { PRESETS, familyParts, familyPartsEn } from '../../../lib/traditional';
+import { customBlocks, effective, fillTemplate } from '../../../lib/cardText';
+import type { BlockSlot } from '../../../types/invitation';
 import { TYPING, graphemes, prefersReducedMotion, useTypewriter } from '../../../hooks/useTypewriter';
 import type { Lang } from '../../../lib/lang';
 import type { InvitationData } from '../../../types/invitation';
@@ -126,6 +128,12 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
   const LAST = 9;
   useEffect(() => {
     if (skip || !running) return;
+    // a sentence the admin deleted: nothing to type, move on
+    const typed: Record<number, string> = { 1: ganesh, 2: mangal, 3: label.title, 6: parts.before, 8: parts.after };
+    if (stage in typed && !typed[stage].trim()) {
+      const id = window.setTimeout(() => setStage((s) => (s === stage ? stage + 1 : s)), 0);
+      return () => window.clearTimeout(id);
+    }
     // reveal-only stages (no typing) advance after a short pause
     if ([0, 4, 5, 7, LAST].includes(stage)) {
       const delay = stage === 0 ? TYPING.firstDelay : stage === LAST ? 600 : 750;
@@ -156,14 +164,27 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
   const head: CSSProperties = { fontSize: `${4.8 * ts}cqw`, color: 'var(--tc-gold)', fontWeight: 700 };
   const pad = { padding: `${5 * sp}cqw 5cqw` };
 
+  const tx = data.traditionalInvitation.texts;
+  const lg = en ? 'en' : 'ne';
   const label = {
-    title: en ? 'Heartfelt Invitation' : 'हार्दिक निमन्त्रणा',
-    wedding: en ? 'Shubha Vivaha' : 'शुभ-विवाह',
-    darshan: en ? 'Eagerly awaiting :' : 'दर्शनाभिलाषी :',
-    prarthi: en ? 'Requested by :' : 'प्रार्थी :',
-    difficulty: en ? 'If unable to attend :' : 'असमर्थताको लागि :',
+    title: effective(tx, lg, 'title'),
+    wedding: effective(tx, lg, 'wedding'),
+    darshan: effective(tx, lg, 'darshan'),
+    prarthi: effective(tx, lg, 'prarthi'),
+    difficulty: effective(tx, lg, 'difficulty'),
   };
-  const mangal = 'मङ्गलम् भगवान् विष्णुः। मङ्गलम् गरुडध्वजः।\nमङ्गलम् पुण्डरीकाक्षः। मङ्गलाय तनो हरिः॥';
+  const ganesh = effective(tx, lg, 'ganesh');
+  const mangal = effective(tx, lg, 'mangal');
+  const greeting = fillTemplate(effective(tx, lg, 'greeting'), { guest });
+  // long names get a little smaller (and wrap) instead of overflowing the frame
+  const gLen = graphemes(greeting).length;
+  const gSize = gLen <= 26 ? 4.4 : gLen <= 38 ? 3.8 : gLen <= 52 ? 3.3 : 2.9;
+  const blocks = (slot: BlockSlot, stage: number) =>
+    customBlocks(tx, lg, slot).map((b) => (
+      <p key={b.id} style={{ ...body, whiteSpace: 'pre-line', marginTop: `${2.5 * sp}cqw`, ...vis(stage) }} data-testid={`card-block-${slot}`}>
+        {b.text}
+      </p>
+    ));
   const showBottom = family.darshan.length > 0 || family.prarthi.length > 0 || Boolean(family.prarthiContact);
 
   return (
@@ -187,12 +208,6 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
           </>
         )}
 
-        {guest && (
-          <p className="text-center" style={{ ...body, color: 'var(--tc-gold)', marginBottom: '3cqw', ...vis(0) }} data-testid="card-guest">
-            {guest}
-          </p>
-        )}
-
         {/* panel 1 — ॐ, श्री गणेशाय नमः, मङ्गलाचरण, हार्दिक निमन्त्रणा, the couple's names */}
         <Frame className="text-center" style={pad}>
           <div className="mx-auto flex items-center justify-center text-[color:var(--tc-gold)]" style={{ width: '24cqw', height: '24cqw', position: 'relative', ...vis(0) }}>
@@ -200,7 +215,7 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
             <span style={{ fontSize: `${9 * ts}cqw`, lineHeight: 1, position: 'relative', top: '1cqw' }} data-testid="card-om">ॐ</span>
           </div>
           <p style={{ ...head, fontSize: `${4.6 * ts}cqw`, marginTop: '1cqw' }}>
-            <Typed text="॥ श्री गणेशाय नमः ॥" active={on(1)} skip={skip || stage > 1} onDone={go(1)} />
+            <Typed text={ganesh} active={on(1)} skip={skip || stage > 1} onDone={go(1)} />
           </p>
           <p style={{ ...body, fontSize: `${3.7 * bs}cqw`, marginTop: '2cqw' }}>
             <Typed text={mangal} lines active={on(2)} skip={skip || stage > 2} onDone={go(2)} />
@@ -208,7 +223,17 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
           <h2 style={{ fontFamily: fam, fontSize: `${(en ? 10 : 11.5) * ts}cqw`, lineHeight: 1.15, color: '#fff4d6', marginTop: '4cqw', fontWeight: 400 }} data-testid="card-title">
             <Typed text={label.title} active={on(3)} skip={skip || stage > 3} onDone={go(3)} />
           </h2>
+          {greeting && (
+            <p
+              className="mx-auto text-center"
+              style={{ ...body, fontSize: `${gSize * bs}cqw`, lineHeight: 1.35, color: 'var(--tc-gold)', marginTop: '2.5cqw', maxWidth: '88%', overflowWrap: 'anywhere', textWrap: 'balance', ...vis(4) }}
+              data-testid="card-guest"
+            >
+              {greeting}
+            </p>
+          )}
           {d.showOrnaments && <Divider className="mx-auto mt-[1cqw] w-[46cqw] text-[color:var(--tc-gold)]" />}
+          {blocks('afterTitle', 4)}
           {(heartA || heartB) && (
             <div className="relative mx-auto flex items-center justify-center" style={{ marginTop: '3cqw', ...vis(4) }} data-testid="card-hearts">
               <div className="relative text-[color:var(--tc-gold)]" style={{ width: '22cqw', transform: 'rotate(-8deg)' }}>
@@ -225,6 +250,7 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
 
         {/* panel 2 — family introduction around the big शुभ-विवाह */}
         <Frame className="mt-[4cqw] text-center" style={pad}>
+          {blocks('beforeFamily', 5)}
           {parts.before && (
             <p style={body} data-testid="card-before">
               <Typed text={parts.before} names={parts.names} active={on(6)} skip={skip || stage > 6} onDone={go(6)} />
@@ -234,7 +260,7 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
             {d.showCouple ? <Profile groom={false} className="w-[22cqw] shrink-0" /> : <span className="w-[22cqw]" />}
             <div className="flex min-w-0 flex-1 flex-col items-center">
               {d.showGanesh && <Kalash className="w-[16cqw]" />}
-              <span style={{ fontFamily: '"Yatra One","Rozha One",serif', fontSize: `${(en ? 5.4 : 9.5) * ts}cqw`, lineHeight: 1.1, marginTop: '1cqw', whiteSpace: 'nowrap', ...vis(7) }} data-testid="card-wedding">
+              <span style={{ fontFamily: '"Yatra One","Rozha One",serif', fontSize: `${(en ? 5.4 : 9.5) * ts * Math.max(0.45, Math.min(1, (en ? 14 : 10) / Math.max(1, graphemes(label.wedding).length)))}cqw`, lineHeight: 1.1, marginTop: '1cqw', whiteSpace: 'nowrap', ...vis(7) }} data-testid="card-wedding">
                 {label.wedding}
               </span>
             </div>
@@ -243,6 +269,7 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
           <p style={body} data-testid="card-after">
             <Typed text={parts.after} active={on(8)} skip={skip || stage > 8} onDone={go(8)} />
           </p>
+          {blocks('afterFamily', 9)}
         </Frame>
 
         {/* panel 3 — only दर्शनाभिलाषी | प्रार्थी (no date / venue / reception: they live in the website sections below) */}
@@ -275,6 +302,7 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
             </div>
           </Frame>
         )}
+        {customBlocks(tx, lg, 'endOfCard').length > 0 && <div className="text-center">{blocks('endOfCard', 9)}</div>}
       </div>
     </div>
   );

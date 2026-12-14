@@ -1,0 +1,117 @@
+import type { BlockSlot, CustomBlock, LangTexts, TextKey, TraditionalTexts } from '../types/invitation';
+
+export type TextLang = 'ne' | 'en';
+
+export const DEFAULT_BEFORE = 'सु-सम्पन्न हुने';
+export const DEFAULT_AFTER = 'को सुखद उपलक्ष्यमा वर-वधूलाई शुभ-आशीर्वाद प्रदान गरिदिनुहुन यहाँको गरिमामय उपस्थितिका लागि हार्दिक निमन्त्रणा गर्दछौँ।';
+export const MANGAL = 'मङ्गलम् भगवान् विष्णुः। मङ्गलम् गरुडध्वजः।\nमङ्गलम् पुण्डरीकाक्षः। मङ्गलाय तनो हरिः॥';
+
+/**
+ * Built-in wording = the starting template. Templates may contain
+ *   {name} {parents} {address} {extra} {guest}   → filled from the guest / family data
+ *   [ ... ]                                      → a group that disappears when a {token} inside it is empty
+ */
+export const DEFAULT_TEXTS: Record<TextLang, Record<TextKey, string>> = {
+  ne: {
+    ganesh: '॥ श्री गणेशाय नमः ॥',
+    mangal: MANGAL,
+    title: 'हार्दिक निमन्त्रणा',
+    greeting: '{guest}',
+    groom: '[{address} निवासी] हाम्रा आयुष्मान सुपुत्र [श्री {name}] [(सुपुत्रः {parents})] [{extra}] को',
+    bride: '[{address} निवासी] [{parents} की] आयुष्मती सुपुत्री [सुश्री {name}] [{extra}] का साथ',
+    mainBefore: DEFAULT_BEFORE,
+    wedding: 'शुभ-विवाह',
+    mainAfter: DEFAULT_AFTER,
+    darshan: 'दर्शनाभिलाषी :',
+    prarthi: 'प्रार्थी :',
+    difficulty: 'असमर्थताको लागि :',
+  },
+  en: {
+    ganesh: '॥ श्री गणेशाय नमः ॥',
+    mangal: MANGAL,
+    title: 'Heartfelt Invitation',
+    greeting: '{guest}',
+    groom: 'our dear son [{name}] [(son of {parents})][, {extra}][, of {address}]',
+    bride: 'with dear daughter [{name}] [(daughter of {parents})][, {extra}][, of {address}]',
+    mainBefore: 'will be joined in the auspicious',
+    wedding: 'Shubha Vivaha',
+    mainAfter: 'We warmly invite you to grace the occasion with your presence and bless the couple.',
+    darshan: 'Eagerly awaiting :',
+    prarthi: 'Requested by :',
+    difficulty: 'If unable to attend :',
+  },
+};
+
+/** Which keys use which {tokens} (shown as buttons in the admin). */
+export const TEXT_TOKENS: Partial<Record<TextKey, string[]>> = { greeting: ['guest'], groom: ['name', 'parents', 'address', 'extra'], bride: ['name', 'parents', 'address', 'extra'] };
+
+export const SLOTS: BlockSlot[] = ['afterTitle', 'beforeFamily', 'afterFamily', 'endOfCard'];
+export const MAX_BLOCKS = 20;
+export const MAX_TEXT = 2000;
+
+const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/**
+ * Fills a template. A [group] with an empty token is dropped; a template whose tokens are ALL empty gives ''
+ * (so "हाम्रा आयुष्मान सुपुत्र … को" never appears for a side nobody filled in).
+ */
+export function fillTemplate(tpl: string, vars: Record<string, string>): string {
+  let tokens = 0;
+  let filled = 0;
+  const fill = (s: string): { out: string; empty: boolean } => {
+    let empty = false;
+    const out = s.replace(/\{(\w+)\}/g, (_m, k: string) => {
+      tokens += 1;
+      const v = clean(vars[k] ?? '');
+      if (v) filled += 1;
+      else empty = true;
+      return v;
+    });
+    return { out, empty };
+  };
+  const withGroups = tpl.replace(/\[([^[\]]*)\]/g, (_m, inner: string) => {
+    const r = fill(inner);
+    return /\{\w+\}/.test(inner) && r.empty ? '' : r.out;
+  });
+  const out = fill(withGroups).out;
+  if (tokens > 0 && filled === 0) return '';
+  // a group that vanished can leave " ," or "( )" behind
+  return clean(out.replace(/\s+,/g, ',').replace(/\(\s*\)/g, '').replace(/^[,\s]+/, ''));
+}
+
+/** Effective wording: the admin's override (even '' = deleted) or the built-in default. */
+export function effective(texts: TraditionalTexts | undefined, lang: TextLang, key: TextKey): string {
+  const v = texts?.[lang]?.values?.[key];
+  return typeof v === 'string' ? v : DEFAULT_TEXTS[lang][key];
+}
+
+export const isOverridden = (texts: TraditionalTexts | undefined, lang: TextLang, key: TextKey): boolean => typeof texts?.[lang]?.values?.[key] === 'string';
+
+export const customBlocks = (texts: TraditionalTexts | undefined, lang: TextLang, slot: BlockSlot): CustomBlock[] =>
+  (texts?.[lang]?.custom ?? []).filter((b) => b.slot === slot && b.text.trim());
+
+export const emptyTexts = (): TraditionalTexts => ({ ne: { values: {}, custom: [] }, en: { values: {}, custom: [] } });
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function mergeLang(raw: unknown): LangTexts {
+  const o = isObj(raw) ? raw : {};
+  const vals = isObj(o.values) ? o.values : {};
+  const values: Partial<Record<TextKey, string>> = {};
+  for (const k of Object.keys(DEFAULT_TEXTS.ne) as TextKey[]) if (typeof vals[k] === 'string') values[k] = (vals[k] as string).slice(0, MAX_TEXT);
+  const custom: CustomBlock[] = [];
+  if (Array.isArray(o.custom)) {
+    for (const b of o.custom) {
+      if (!isObj(b) || typeof b.text !== 'string') continue;
+      custom.push({ id: typeof b.id === 'string' && b.id ? b.id : `b${custom.length}`, text: b.text.slice(0, MAX_TEXT), slot: SLOTS.includes(b.slot as BlockSlot) ? (b.slot as BlockSlot) : 'afterFamily' });
+      if (custom.length >= MAX_BLOCKS) break;
+    }
+  }
+  return { values, custom };
+}
+
+/** Safe reader: old documents without `texts` simply use all the built-in wording. */
+export function mergeTexts(raw: unknown): TraditionalTexts {
+  const o = isObj(raw) ? raw : {};
+  return { ne: mergeLang(o.ne), en: mergeLang(o.en) };
+}

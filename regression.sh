@@ -18,6 +18,7 @@ for L in ne en; do python3 e2e/three_guests.py $L | tee /tmp/e2e_$L.log | grep -
 python3 e2e/premium.py | tee /tmp/e2e_premium.log | grep -E "FAIL" ; grep -q "^FAIL" /tmp/e2e_premium.log && FAIL=1; grep -q "passed" /tmp/e2e_premium.log || FAIL=1
 for T in couple keepsake memories sides; do python3 e2e/$T.py /tmp/reg_$T | tee /tmp/e2e_$T.log | grep -E "FAIL|passed" ; { grep -q "^FAIL" /tmp/e2e_$T.log || ! grep -q "passed" /tmp/e2e_$T.log; } && FAIL=1; done
 python3 e2e/traditional.py | tee /tmp/e2e_trad.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_trad.log || ! grep -q "passed" /tmp/e2e_trad.log; } && FAIL=1
+python3 e2e/small_edits.py | tee /tmp/e2e_small.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_small.log || ! grep -q "passed" /tmp/e2e_small.log; } && FAIL=1
 python3 e2e/dual_family.py | tee /tmp/e2e_df.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_df.log || ! grep -q "passed" /tmp/e2e_df.log; } && FAIL=1
 python3 e2e/status_lists.py | tee /tmp/e2e_sl.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_sl.log || ! grep -q "passed" /tmp/e2e_sl.log; } && FAIL=1
 python3 e2e/expenses.py | tee /tmp/e2e_ex.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_ex.log || ! grep -q "passed" /tmp/e2e_ex.log; } && FAIL=1

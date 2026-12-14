@@ -10,7 +10,7 @@ describe('family sentence', () => {
       { name: 'क', fatherName: 'ख', motherName: 'ग', address: 'काठमाडौं' },
       { name: 'घ', fatherName: 'ङ', motherName: 'च', address: 'ललितपुर' },
     ));
-    expect(s).toBe(`हाम्रा आयुष्मान सुपुत्र श्री क (सुपुत्र: श्री ख तथा श्रीमती ग) काठमाडौं निवासी श्रीमान् ङ तथा श्रीमती च की आयुष्मती सुपुत्री सुश्री घ ललितपुर निवासी का साथ ${DEFAULT_BLESSING}`);
+    expect(s).toBe(`काठमाडौं निवासी हाम्रा आयुष्मान सुपुत्र श्री क (सुपुत्रः श्री ख तथा श्रीमती ग) को ललितपुर निवासी श्रीमान् ङ तथा श्रीमती च की आयुष्मती सुपुत्री सुश्री घ का साथ ${DEFAULT_BLESSING}`);
   });
   it('स्व. only for a late father', () => {
     expect(groomPart(side({ name: 'क', fatherName: 'ख', fatherStatus: 'late' }))).toContain('स्व. ख');
@@ -73,5 +73,47 @@ describe('sentence split + English', () => {
     expect(p.before).not.toMatch(/\(\s*\)|undefined|,\s*,/);
     expect(familyPartsEn(T2()).before).toBe('');
     expect(familyPartsEn(T2({ name: 'क' })).before).toBe('Our dear son क will be joined in the auspicious');
+  });
+});
+
+import { DEFAULT_TEXTS, fillTemplate, mergeTexts } from './cardText';
+describe('exact corrected family introduction (default template)', () => {
+  const EXACT = 'हाम्रा आयुष्मान सुपुत्र श्री निशब गिरी (सुपुत्रः स्व. नरेश गिरी तथा श्रीमती ईश्वरी कुमारी गिरी) को मूलपानी काठमाडौँ निवासी श्रीमान् जीत बहादुर खड्का तथा श्रीमती रेणुका खड्का की आयुष्मती सुपुत्री सुश्री अंकिता खड्का का साथ सु-सम्पन्न हुने';
+  const data = T2n();
+  function T2n() {
+    return {
+      groom: side({ name: 'निशब गिरी', fatherName: 'नरेश गिरी', fatherStatus: 'late' as const, motherName: 'ईश्वरी कुमारी गिरी' }),
+      bride: side({ name: 'अंकिता खड्का', fatherName: 'जीत बहादुर खड्का', motherName: 'रेणुका खड्का', address: 'मूलपानी काठमाडौँ' }),
+      invitationMessage: '',
+    };
+  }
+  it('is produced exactly, word for word', () => {
+    const p = familyParts(data);
+    expect(p.before).toBe(EXACT);
+  });
+  it('the default blessing text is unchanged', () => expect(familyParts(data).after).toBe(DEFAULT_TEXTS.ne.mainAfter));
+});
+
+describe('editable wording', () => {
+  const base = { groom: side({ name: 'क' }), bride: side({ name: 'घ' }), invitationMessage: '' };
+  it('template tokens + optional groups', () => {
+    expect(fillTemplate('श्री {name} [({x})]', { name: 'क' })).toBe('श्री क');
+    expect(fillTemplate('[{a} निवासी] {b}', { a: '', b: 'ब' })).toBe('ब');
+    expect(fillTemplate('मेरो {name}', {})).toBe('');
+  });
+  it('an edited sentence is used; empty override deletes it', () => {
+    const texts = mergeTexts({ ne: { values: { groom: 'हाम्रो छोरा {name} लाई', wedding: '' } } });
+    const p = familyParts({ ...base, texts });
+    expect(p.before).toContain('हाम्रो छोरा क लाई');
+    expect(familySentence({ ...base, texts })).not.toContain('शुभ-विवाह');
+  });
+  it('English edits do not touch Nepali and vice versa', () => {
+    const texts = mergeTexts({ en: { values: { groom: 'our son {name}' } } });
+    expect(familyParts({ ...base, texts }).before).toContain('हाम्रा आयुष्मान सुपुत्र श्री क');
+    expect(familyPartsEn({ ...base, texts }).before).toContain('Our son क');
+  });
+  it('old documents without texts keep every default', () => {
+    expect(mergeTexts(undefined)).toEqual({ ne: { values: {}, custom: [] }, en: { values: {}, custom: [] } });
+    expect(mergeTexts({ ne: { values: { title: 5, bride: 'x' }, custom: [{ text: 'ok', slot: 'weird' }, 7] } }).ne).toEqual({ values: { bride: 'x' }, custom: [{ id: 'b0', text: 'ok', slot: 'afterFamily' }] });
   });
 });

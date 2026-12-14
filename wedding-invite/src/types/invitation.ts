@@ -113,6 +113,24 @@ export interface TraditionalDesign {
   numerals: 'nepali' | 'latin';
 }
 
+/** Editable wording of the card. A key that is missing = built-in default; '' = deleted (hidden). */
+export type TextKey = 'ganesh' | 'mangal' | 'title' | 'greeting' | 'groom' | 'bride' | 'mainBefore' | 'wedding' | 'mainAfter' | 'darshan' | 'prarthi' | 'difficulty';
+export type BlockSlot = 'afterTitle' | 'beforeFamily' | 'afterFamily' | 'endOfCard';
+export interface CustomBlock {
+  id: string;
+  text: string;
+  slot: BlockSlot;
+}
+export interface LangTexts {
+  values: Partial<Record<TextKey, string>>;
+  custom: CustomBlock[];
+}
+/** Nepali and English wording are kept apart. */
+export interface TraditionalTexts {
+  ne: LangTexts;
+  en: LangTexts;
+}
+
 /** Stored inside invitation/main as `traditionalInvitation`. All parts optional / backward compatible. */
 export interface TraditionalInvitation {
   groom: FamilySide;
@@ -120,4 +138,6 @@ export interface TraditionalInvitation {
   details: TraditionalDetails;
   invitationMessage: string; // empty = generated default text
   design: TraditionalDesign;
+  /** Editable invitation wording (optional in old documents; mergeTraditional always fills it). */
+  texts: TraditionalTexts;
 }
