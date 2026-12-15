@@ -4,6 +4,7 @@ import { ArrowLeft, Eye, FileText, LayoutDashboard, MoreHorizontal, Palette, Sen
 import { useApp } from './lib/app';
 import { useLang } from './lib/i18n';
 import type { InviteTab, ManageTab, MoreTarget } from './lib/nav';
+import AccessDenied from './components/AccessDenied';
 import AttendanceView from './components/AttendanceView';
 import CateringView from './components/CateringView';
 import Dashboard from './components/Dashboard';
@@ -124,6 +125,7 @@ export default function App() {
   });
   if (app.user === undefined) return <div className="min-h-screen bg-ivory-100" role="status" aria-label="Loading" />;
   if (app.user === null) return <Login onDone={() => window.location.reload()} />;
+  if (app.user.denied) return <AccessDenied reason={app.user.denied} email={app.user.email} />;
 
   const alert = app.conflicts > 0 ? `${app.conflicts} conflict` : app.pending > 0 ? `${app.pending}` : '';
   const goManage = (tab: ManageTab, s: MoreTarget | null = null) => {

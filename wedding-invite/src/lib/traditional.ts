@@ -17,7 +17,7 @@ export const DEFAULT_DESIGN: TraditionalDesign = {
 };
 
 export const emptyTraditional = (): TraditionalInvitation => ({
-  groom: emptySide(), bride: emptySide(), details: emptyDetails(), invitationMessage: '', design: { ...DEFAULT_DESIGN }, texts: emptyTexts(),
+  groom: emptySide(), bride: emptySide(), details: emptyDetails(), invitationMessage: '', design: { ...DEFAULT_DESIGN }, texts: emptyTexts(), brideTexts: emptyTexts(),
 });
 
 export const PRESETS: Record<TraditionalDesign['preset'], { label: string; bg: string; border: string; text: string; gold: string }> = {
@@ -127,6 +127,7 @@ export function mergeTraditional(raw: unknown): TraditionalInvitation {
     details,
     invitationMessage: str(o.invitationMessage),
     texts: mergeTexts(o.texts),
+    brideTexts: mergeTexts(o.brideTexts),
     design: {
       preset: des.preset === 'royal-maroon' ? 'royal-maroon' : 'red-gold',
       bgColor: /^#[0-9a-f]{6}$/i.test(str(des.bgColor)) ? str(des.bgColor) : '',

@@ -85,7 +85,7 @@ service cloud.firestore {
 
     function validSubmission() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['token', 'path', 'kind', 'url', 'thumb', 'w', 'h', 'videoType', 'by', 'caption', 'createdAt', 'status'])
+      return d.keys().hasOnly(['token', 'path', 'kind', 'url', 'thumb', 'w', 'h', 'videoType', 'by', 'caption', 'createdAt', 'status', 'side'])
         && d.token is string
         && exists(/databases/$(database)/documents/invitations/$(d.token))
         && d.path is string
@@ -98,7 +98,9 @@ service cloud.firestore {
         && d.w is number && d.h is number
         && d.by is string && d.by.size() <= 80
         && d.caption is string && d.caption.size() <= 200
-        && d.createdAt is number;
+        && d.createdAt is number
+        // optional: which family's guest uploaded it; must match the invitation's own side (missing side = groom)
+        && (!('side' in d) || d.side == get(/databases/$(database)/documents/invitations/$(d.token)).data.get('side', 'groom'));
     }
 
     // One doc per guest link. Doc id = secret token (16+ random chars).

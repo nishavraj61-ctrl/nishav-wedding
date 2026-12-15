@@ -2,6 +2,7 @@ import { backendReady, firebaseApp } from './backend';
 import { blobToDataUrl, resizeToJpeg } from './image';
 import { newId } from './media';
 import { errCode } from './errCode';
+import { asSide, type Side } from './side';
 import { preview } from './preview';
 import { MAX_GUEST_FILES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, MEMORY_ALBUMS, type AlbumId, type MemoryItem, type Submission, type VideoType } from '../types/memories';
 
@@ -57,13 +58,14 @@ export function mergeMemory(raw: unknown): MemoryItem | null {
     captionEn: str(raw.captionEn).slice(0, 200),
     by: str(raw.by).slice(0, 80),
     createdAt: num(raw.createdAt, 0),
+    ...(raw.side === 'groom' || raw.side === 'bride' ? { side: raw.side as Side } : {}),
   };
 }
 
 export function mergeSubmission(raw: unknown): Submission | null {
   const m = mergeMemory(raw);
   if (!m || !isObj(raw)) return null;
-  return { id: m.id, kind: m.kind, url: m.url, thumb: m.thumb, w: m.w, h: m.h, videoType: m.videoType, by: m.by, createdAt: m.createdAt, token: str(raw.token), path: str(raw.path), caption: str(raw.caption).slice(0, 200) };
+  return { id: m.id, kind: m.kind, url: m.url, thumb: m.thumb, w: m.w, h: m.h, videoType: m.videoType, by: m.by, createdAt: m.createdAt, token: str(raw.token), path: str(raw.path), caption: str(raw.caption).slice(0, 200), ...(m.side ? { side: m.side } : {}) };
 }
 
 /* ------------------------------------------------------------------ demo storage (IndexedDB) */
@@ -297,19 +299,19 @@ async function deleteFiles(urls: string[]): Promise<void> {
 }
 
 /** Adds a YouTube or other video link as a memory. */
-export function videoLinkItem(url: string, album: AlbumId): MemoryItem | null {
+export function videoLinkItem(url: string, album: AlbumId, side?: Side): MemoryItem | null {
   const v = parseVideoUrl(url);
   if (!v) return null;
-  return { id: newId(), album, kind: 'video', url: v.url, thumb: v.type === 'youtube' ? youtubeThumb(v.id) : '', w: 16, h: 9, videoType: v.type, captionNe: '', captionEn: '', by: '', createdAt: Date.now() };
+  return { id: newId(), album, kind: 'video', url: v.url, thumb: v.type === 'youtube' ? youtubeThumb(v.id) : '', w: 16, h: 9, videoType: v.type, captionNe: '', captionEn: '', by: '', createdAt: Date.now(), ...(side ? { side } : {}) };
 }
 
-export function itemFromUpload(u: Uploaded, album: AlbumId, by = ''): MemoryItem {
-  return { id: newId(), album, kind: u.kind, url: u.url, thumb: u.thumb, w: u.w, h: u.h, videoType: u.videoType, captionNe: '', captionEn: '', by, createdAt: Date.now() };
+export function itemFromUpload(u: Uploaded, album: AlbumId, by = '', side?: Side): MemoryItem {
+  return { id: newId(), album, kind: u.kind, url: u.url, thumb: u.thumb, w: u.w, h: u.h, videoType: u.videoType, captionNe: '', captionEn: '', by, createdAt: Date.now(), ...(side ? { side } : {}) };
 }
 
 /** Approve: the guest's upload becomes a public memory (same files), and leaves the waiting list. */
 export async function approveSubmission(s: Submission, album: AlbumId = 'guests'): Promise<void> {
-  const item: MemoryItem = { id: s.id, album, kind: s.kind, url: s.url, thumb: s.thumb, w: s.w, h: s.h, videoType: s.videoType, captionNe: s.caption, captionEn: s.caption, by: s.by, createdAt: s.createdAt || Date.now() };
+  const item: MemoryItem = { id: s.id, album, kind: s.kind, url: s.url, thumb: s.thumb, w: s.w, h: s.h, videoType: s.videoType, captionNe: s.caption, captionEn: s.caption, by: s.by, createdAt: s.createdAt || Date.now(), ...(s.side ? { side: s.side } : {}) };
   if (!backendReady) {
     await writeDemo('submissions', (await readDemo('submissions')).filter((x) => !isObj(x) || x.id !== s.id));
     return saveMemory(item);
@@ -340,6 +342,22 @@ export interface GuestResult {
   codes: string[];
 }
 
+/** Which family's guest this link belongs to (read from the invitation record). Unknown -> no side is stored. */
+async function invitationSide(token: string): Promise<Side | undefined> {
+  try {
+    if (!backendReady) {
+      const { getDemoInvitationByToken } = await import('./guests');
+      const inv = getDemoInvitationByToken(token);
+      return inv ? asSide(inv.side) : undefined;
+    }
+    const { doc, getDoc, getFirestore } = await import('firebase/firestore');
+    const snap = await getDoc(doc(getFirestore(firebaseApp()), 'invitations', token));
+    return snap.exists() ? asSide(snap.data().side) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * A guest shares photos/videos. They go to the waiting list (never straight to the public album).
  * The invitation token is required: the security rules only accept uploads from a real invitation.
@@ -350,17 +368,27 @@ export async function submitGuestFiles(token: string, files: File[], by: string,
   const failed: string[] = [];
   const codes: string[] = [];
   let ok = 0;
+  const side = await invitationSide(token);
   for (let i = 0; i < list.length; i++) {
     const file = list[i];
     onProgress(i, list.length, 0);
     try {
       const u = await uploadMemoryFile(file, `guest-uploads/${token}`, (p) => onProgress(i, list.length, p));
-      const sub: Submission = { id: newId(), kind: u.kind, url: u.url, thumb: u.thumb, w: u.w, h: u.h, videoType: u.videoType, by: by.trim().slice(0, 80), createdAt: Date.now(), token, path: u.path, caption: caption.trim().slice(0, 200) };
+      const sub: Submission = { id: newId(), kind: u.kind, url: u.url, thumb: u.thumb, w: u.w, h: u.h, videoType: u.videoType, by: by.trim().slice(0, 80), createdAt: Date.now(), token, path: u.path, caption: caption.trim().slice(0, 200), ...(side ? { side } : {}) };
       if (!backendReady) await writeDemo('submissions', [sub, ...(await readDemo('submissions'))]);
       else {
         const { doc, getFirestore, setDoc } = await import('firebase/firestore');
         const { id, ...rest } = sub;
-        await setDoc(doc(getFirestore(firebaseApp()), 'memorySubmissions', id), { ...clean(rest), status: 'pending' });
+        const ref = doc(getFirestore(firebaseApp()), 'memorySubmissions', id);
+        try {
+          await setDoc(ref, { ...clean(rest), status: 'pending' });
+        } catch (err) {
+          // Security rules that do not know the optional `side` yet refuse it: save without it (the upload is never lost).
+          if (!sub.side || !errCode(err).endsWith('permission-denied')) throw err;
+          const { side: _side, ...noSide } = rest;
+          void _side;
+          await setDoc(ref, { ...clean(noSide), status: 'pending' });
+        }
       }
       ok++;
     } catch (err) {

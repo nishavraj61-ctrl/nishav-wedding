@@ -140,4 +140,6 @@ export interface TraditionalInvitation {
   design: TraditionalDesign;
   /** Editable invitation wording (optional in old documents; mergeTraditional always fills it). */
   texts: TraditionalTexts;
+  /** The bride side's own wording, laid over `texts` for the bride's guests. Empty = same as `texts`. */
+  brideTexts: TraditionalTexts;
 }

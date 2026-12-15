@@ -5,6 +5,7 @@ import AdminLogin from '../components/admin/AdminLogin';
 import GuestsManager from '../components/admin/GuestsManager';
 import MediaManager from '../components/admin/MediaManager';
 import MemoriesManager from '../components/admin/MemoriesManager';
+import AccessDenied from '../components/admin/AccessDenied';
 import { useAdminAuth } from '../hooks/useAdminAuth';
 import { fontVars } from '../lib/fonts';
 
@@ -35,8 +36,10 @@ export default function AdminPage({ view = 'invitation' }: { view?: 'invitation'
         <div className="flex min-h-screen items-center justify-center bg-ivory-100 px-6 text-center">
           <p className="text-xl text-crimson-700">Login सेवा सुरु हुन सकेन। Firebase settings जाँच्नुहोस्।</p>
         </div>
+      ) : user?.denied ? (
+        <AccessDenied email={user.email} reason={user.denied} />
       ) : user ? (
-        view === 'guests' ? <GuestsManager email={user.demo ? 'Demo admin' : user.email} /> : view === 'media' ? <MediaManager email={user.demo ? 'Demo admin' : user.email} /> : view === 'memories' ? <MemoriesManager email={user.demo ? 'Demo admin' : user.email} /> : <AdminDashboard user={user} />
+        view === 'guests' ? <GuestsManager email={user.demo ? 'Demo admin' : user.email} /> : view === 'media' ? <MediaManager email={user.demo ? 'Demo admin' : user.email} /> : view === 'memories' ? <MemoriesManager email={user.demo ? 'Demo admin' : user.email} side={user.side} full={user.full} /> : <AdminDashboard user={user} />
       ) : (
         <AdminLogin />
       )}

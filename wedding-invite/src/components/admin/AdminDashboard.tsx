@@ -5,7 +5,7 @@ import { backendReady } from '../../lib/backend';
 import { prepareForSave } from '../../lib/adminSave';
 import { FONT_OPTIONS, loadFonts } from '../../lib/fonts';
 import { mergeInvitation } from '../../lib/merge';
-import { friendlyError, saveInvitation, setDemoSide, signOutAdmin, subscribeInvitation, type AdminUser } from '../../lib/store';
+import { StaleSaveError, friendlyError, saveInvitation, setDemoSide, signOutAdmin, subscribeInvitation, type AdminUser } from '../../lib/store';
 import { markOldDataAsGroomSide } from '../../lib/migrateSides';
 import { SIDE_LABEL } from '../../lib/side';
 import type { InvitationData } from '../../types/invitation';
@@ -29,6 +29,8 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const savedRef = useRef<InvitationData | null>(null);
+  /** The stored version this admin's draft started from. If the stored one differs at save time, someone else saved meanwhile. */
+  const baseRef = useRef<InvitationData | null>(null);
 
   useEffect(() => {
     loadFonts(['tiro', 'mukta', ...FONT_OPTIONS.map((f) => f.id)]);
@@ -42,7 +44,11 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
           savedRef.current = d;
           setSaved(d);
           // Keep what is being typed; only follow the saved data when there are no unsaved edits.
-          setDraft((cur) => (cur === null || (prev !== null && keyOf(cur) === keyOf(prev)) ? d : cur));
+          setDraft((cur) => {
+            const follow = cur === null || (prev !== null && keyOf(cur) === keyOf(prev));
+            if (follow) baseRef.current = d;
+            return follow ? d : cur;
+          });
         },
         (err) => {
           console.error('Admin load failed', err);
@@ -81,12 +87,18 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
     }
     setSaving(true);
     try {
-      await saveInvitation(data);
+      await saveInvitation(data, baseRef.current);
+      baseRef.current = mergeInvitation(data);
       setDraft(data);
       say('ok', 'सेभ भयो। Invitation अपडेट भयो, link उही छ।\n(Saved. The same link now shows the new details.)');
     } catch (err) {
       console.error('Save failed', err);
-      say('error', friendlyError(err));
+      say(
+        'error',
+        err instanceof StaleSaveError
+          ? 'सेभ गरिएन: तपाईं सम्पादन गर्दागर्दै अर्को admin ले invitation परिवर्तन गरिसक्यो। उसको काम नमेटिनको लागि यो पेज reload गर्नुहोस् (तपाईंको परिवर्तन फेरि गर्नुपर्नेछ)।\n(Not saved: the other admin changed the invitation meanwhile. Reload the page.)'
+          : friendlyError(err),
+      );
     } finally {
       setSaving(false);
     }
@@ -97,6 +109,7 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
       setConfirmDiscard(true);
       return;
     }
+    baseRef.current = savedRef.current;
     setDraft(saved);
     setConfirmDiscard(false);
   };
@@ -228,7 +241,7 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
         </Section>
 
         <Section title="निमन्त्रणा व्यवस्थापन → डिजाइन → निमन्त्रणा पाठ" hint="तयारी वाक्य सम्पादन, थप र मेट्ने (नेपाली र English छुट्टै)" icon={ScrollText}>
-          <TextEditor value={draft.traditionalInvitation} data={draft} onChange={(traditionalInvitation) => update({ traditionalInvitation })} />
+          <TextEditor side={user.full ? 'groom' : user.side} value={draft.traditionalInvitation} data={draft} onChange={(traditionalInvitation) => update({ traditionalInvitation })} />
         </Section>
 
         <Section title="निमन्त्रणा व्यवस्थापन → डिजाइन → परम्परागत निमन्त्रणा पत्र" hint="रङ्ग, फन्ट, सजावट र प्रिभ्यू" icon={Crown}>

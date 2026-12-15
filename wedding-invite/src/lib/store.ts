@@ -19,6 +19,12 @@ export interface AdminUser {
   side: Side;
   /** admins/<uid>.full = true: may edit both families' lists (default: only their own family's). */
   full?: boolean;
+  /**
+   * Set when this sign-in has no verified admin role: the account has no admins/<uid> record
+   * ('no-role'), or the record could not be read and no earlier answer is remembered ('unverified').
+   * The dashboard is never shown to such an account - it is never silently treated as the groom's side.
+   */
+  denied?: 'no-role' | 'unverified';
 }
 
 const DEMO_DATA_KEY = 'wedding_demo_data_v1';
@@ -88,9 +94,25 @@ export function subscribeInvitation(onData: (d: InvitationData) => void, onError
   };
 }
 
-export async function saveInvitation(data: InvitationData): Promise<void> {
+/** Thrown when someone else saved the invitation after this admin opened it: nothing is overwritten. */
+export class StaleSaveError extends Error {
+  code = 'invitation/stale';
+  constructor() {
+    super('stale-save');
+  }
+}
+
+const sameInvitation = (a: InvitationData, b: InvitationData): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Saves the whole shared invitation. `base` is the version this admin started from: if the stored invitation has
+ * changed since (the other family's admin saved meanwhile), nothing is written and StaleSaveError is thrown, so one
+ * admin can never silently overwrite the other's changes.
+ */
+export async function saveInvitation(data: InvitationData, base?: InvitationData | null): Promise<void> {
   const clean = JSON.parse(JSON.stringify(data)) as InvitationData; // drops undefined values
   if (!backendReady) {
+    if (base && !sameInvitation(getDemoInvitation(), base)) throw new StaleSaveError();
     memoryDemo = clean;
     try {
       localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(clean));
@@ -100,8 +122,17 @@ export async function saveInvitation(data: InvitationData): Promise<void> {
     dataListeners.forEach((fn) => fn());
     return;
   }
-  const { doc, getFirestore, serverTimestamp, setDoc } = await import('firebase/firestore');
-  await setDoc(doc(getFirestore(firebaseApp()), 'invitation', 'main'), { ...clean, updatedAt: serverTimestamp() });
+  const { doc, getFirestore, runTransaction, serverTimestamp } = await import('firebase/firestore');
+  const db = getFirestore(firebaseApp());
+  const ref = doc(db, 'invitation', 'main');
+  await runTransaction(db, async (tx) => {
+    if (base) {
+      const snap = await tx.get(ref);
+      const current = snap.exists() ? mergeInvitation(snap.data()) : DEFAULT_INVITATION;
+      if (!sameInvitation(current, base)) throw new StaleSaveError();
+    }
+    tx.set(ref, { ...clean, updatedAt: serverTimestamp() });
+  });
 }
 
 /* ------------------------------------------------------------------ each family's own list (darshanabhilashi + prarthi) */
@@ -211,13 +242,44 @@ export function setDemoSide(side: Side): void {
   authListeners.forEach((fn) => fn());
 }
 
-async function fetchAdminSide(uid: string): Promise<{ side: Side; full: boolean }> {
+const ROLE_CACHE_PREFIX = 'wedding_admin_role_v1_';
+
+function readRoleCache(uid: string): { side: Side; full: boolean } | null {
+  try {
+    const raw = localStorage.getItem(ROLE_CACHE_PREFIX + uid);
+    if (!raw) return null;
+    const o = JSON.parse(raw) as { side?: unknown; full?: unknown };
+    return { side: asSide(o.side), full: o.full === true };
+  } catch {
+    return null;
+  }
+}
+
+function writeRoleCache(uid: string, role: { side: Side; full: boolean }): void {
+  try {
+    localStorage.setItem(ROLE_CACHE_PREFIX + uid, JSON.stringify(role));
+  } catch {
+    /* ignore */
+  }
+}
+
+export type RoleResult = { ok: true; side: Side; full: boolean } | { ok: false; denied: 'no-role' | 'unverified' };
+
+/**
+ * Reads admins/<uid>. A record without a `side` still means the groom's side (older accounts).
+ * No record = no role = denied. A failed read falls back only to a role this browser verified before.
+ */
+async function fetchAdminSide(uid: string): Promise<RoleResult> {
   try {
     const { doc, getDoc, getFirestore } = await import('firebase/firestore');
     const snap = await getDoc(doc(getFirestore(firebaseApp()), 'admins', uid));
-    return { side: asSide(snap.exists() ? snap.data().side : undefined), full: snap.exists() && snap.data().full === true };
+    if (!snap.exists()) return { ok: false, denied: 'no-role' };
+    const role = { side: asSide(snap.data().side), full: snap.data().full === true };
+    writeRoleCache(uid, role);
+    return { ok: true, ...role };
   } catch {
-    return { side: 'groom', full: false };
+    const cached = readRoleCache(uid);
+    return cached ? { ok: true, ...cached } : { ok: false, denied: 'unverified' };
   }
 }
 
@@ -248,10 +310,14 @@ export function subscribeAuth(onUser: (u: AdminUser | null) => void, onError: (e
           if (!u) return onUser(null);
           // the admin's side is stored on their admins/<uid> record; no side there = the groom's side
           setOwner(u.uid);
-          void fetchAdminSide(u.uid).then(({ side, full }) => {
-            setSide(side);
+          void fetchAdminSide(u.uid).then((r) => {
+            if (!r.ok) {
+              setOwner('');
+              return onUser({ email: u.email ?? '', demo: false, side: 'groom', denied: r.denied });
+            }
+            setSide(r.side);
             setOwner(u.uid);
-            onUser({ email: u.email ?? '', demo: false, side, full });
+            onUser({ email: u.email ?? '', demo: false, side: r.side, full: r.full });
           });
         },
         (err) => onError(err),

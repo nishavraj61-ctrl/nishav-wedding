@@ -115,3 +115,28 @@ export function mergeTexts(raw: unknown): TraditionalTexts {
   const o = isObj(raw) ? raw : {};
   return { ne: mergeLang(o.ne), en: mergeLang(o.en) };
 }
+
+/**
+ * The wording the bride's guests see: the shared wording with the bride side's own edits laid over it.
+ * Her own extra text blocks are added after the shared ones.
+ */
+export function resolveSideTexts(shared: TraditionalTexts, bride: TraditionalTexts | undefined): TraditionalTexts {
+  if (!bride) return shared;
+  const one = (l: TextLang): LangTexts => ({ values: { ...shared[l].values, ...bride[l].values }, custom: [...shared[l].custom, ...bride[l].custom] });
+  return { ne: one('ne'), en: one('en') };
+}
+
+/** The inverse, for the bride admin's editor: keeps only what differs from the shared wording. */
+export function diffSideTexts(shared: TraditionalTexts, full: TraditionalTexts): TraditionalTexts {
+  const one = (l: TextLang): LangTexts => {
+    const values: LangTexts['values'] = {};
+    for (const k of Object.keys(DEFAULT_TEXTS[l]) as TextKey[]) {
+      const f = full[l].values[k];
+      const s = shared[l].values[k];
+      if (f !== s) values[k] = typeof f === 'string' ? f : DEFAULT_TEXTS[l][k]; // back to the built-in wording
+    }
+    const sharedIds = new Set(shared[l].custom.map((b) => b.id));
+    return { values, custom: full[l].custom.filter((b) => !sharedIds.has(b.id)) };
+  };
+  return { ne: one('ne'), en: one('en') };
+}

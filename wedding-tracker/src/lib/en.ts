@@ -1,5 +1,10 @@
 /** English text for every interface key (the key is the Nepali text). Checked by i18n.test.ts. */
 export const EN: Record<string, string> = {
+  "पहुँच अनुमति छैन": "Access not allowed",
+  "यो खाता ({email}) लाई Admin भूमिका दिइएको छैन। Nishav ले Firebase मा admins रेकर्ड बनाएपछि मात्र खुल्छ।": "This account ({email}) has no admin role. It opens only after Nishav creates its admins record in Firebase.",
+  "तपाईंको भूमिका (दुलहा/दुलही पक्ष) प्रमाणित गर्न सकिएन। इन्टरनेट जाँचेर फेरि प्रयास गर्नुहोस्।": "Your role (groom's / bride's side) could not be verified. Check your internet and try again.",
+  "फेरि प्रयास": "Try again",
+  "साइन आउट": "Sign out",
   "भुक्तानी सेभ गर्न सकिएन। लेखेको विवरण यहीँ छ; फेरि प्रयास गर्नुहोस्।": "Could not save the payment. Your entries are still here; please try again.",
   "पूरा सन्देश तयार छ र copy पनि भयो। Messenger छानेर पाउने मान्छे छान्नुहोस्। सन्देश खाली देखिए paste गर्नुहोस्। पठाएपछि \"पठाइयो चिन्ह लगाउनुहोस्\" थिच्नुहोस्।": "The full message is ready and copied. Choose Messenger, then the person. If the message looks empty, paste it. After sending, tap \"Mark as sent\".",
   "Messenger छानेर पाउने मान्छे छान्नुहोस्। पठाएपछि \"पठाइयो चिन्ह लगाउनुहोस्\" थिच्नुहोस्।": "Choose Messenger, then the person. After sending, tap \"Mark as sent\".",

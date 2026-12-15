@@ -4,6 +4,8 @@
  *  - memories/{id}            approved items. Anyone reads, only admin writes.
  *  - memorySubmissions/{id}   guest uploads waiting for approval. Guests with a valid invitation token can create; only admin reads.
  */
+import type { Side } from '../lib/side';
+
 export type AlbumId = 'prewedding' | 'couple' | 'mehendi' | 'ceremony' | 'reception' | 'family' | 'guests';
 
 export const MEMORY_ALBUMS: { id: AlbumId; ne: string; en: string }[] = [
@@ -31,6 +33,8 @@ export interface MemoryItem {
   captionEn: string;
   by: string; // uploader name (guest uploads)
   createdAt: number; // ms
+  /** Whose family manages this item. Missing = shared (older items): every admin may manage it. */
+  side?: Side;
 }
 
 /** A guest upload waiting for approval. */

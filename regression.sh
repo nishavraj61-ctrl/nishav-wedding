@@ -6,8 +6,8 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"; cd "$ROOT"
 FAIL=0; step() { echo; echo "=== $1"; }
 run() { "$@" || { echo "!! FAILED: $*"; FAIL=1; }; }
 
-step "Type check + unit tests (invite)";  ( cd wedding-invite  && run npx tsc -b && run npx vitest run )
-step "Type check + unit tests (tracker)"; ( cd wedding-tracker && run npx tsc -b && run npx vitest run )
+step "Type check + unit tests (invite)";  ( cd wedding-invite  && run npx tsc -b && run npx vitest run ) || FAIL=1
+step "Type check + unit tests (tracker)"; ( cd wedding-tracker && run npx tsc -b && run npx vitest run ) || FAIL=1
 step "Build both apps (combined site)";  run ./build-all.sh
 
 step "End-to-end (demo mode)"
@@ -19,6 +19,7 @@ python3 e2e/premium.py | tee /tmp/e2e_premium.log | grep -E "FAIL" ; grep -q "^F
 for T in couple keepsake memories sides; do python3 e2e/$T.py /tmp/reg_$T | tee /tmp/e2e_$T.log | grep -E "FAIL|passed" ; { grep -q "^FAIL" /tmp/e2e_$T.log || ! grep -q "passed" /tmp/e2e_$T.log; } && FAIL=1; done
 python3 e2e/traditional.py | tee /tmp/e2e_trad.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_trad.log || ! grep -q "passed" /tmp/e2e_trad.log; } && FAIL=1
 python3 e2e/small_edits.py | tee /tmp/e2e_small.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_small.log || ! grep -q "passed" /tmp/e2e_small.log; } && FAIL=1
+python3 e2e/bride_side.py | tee /tmp/e2e_bs.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_bs.log || ! grep -q "passed" /tmp/e2e_bs.log; } && FAIL=1
 python3 e2e/dual_family.py | tee /tmp/e2e_df.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_df.log || ! grep -q "passed" /tmp/e2e_df.log; } && FAIL=1
 python3 e2e/status_lists.py | tee /tmp/e2e_sl.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_sl.log || ! grep -q "passed" /tmp/e2e_sl.log; } && FAIL=1
 python3 e2e/expenses.py | tee /tmp/e2e_ex.log | grep -E "FAIL|passed"; { grep -q "^FAIL" /tmp/e2e_ex.log || ! grep -q "passed" /tmp/e2e_ex.log; } && FAIL=1

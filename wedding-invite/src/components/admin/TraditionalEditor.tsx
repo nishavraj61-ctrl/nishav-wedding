@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FONT_OPTIONS } from '../../lib/fonts';
 import { PRESETS, DEFAULT_BLESSING, DEFAULT_DESIGN } from '../../lib/traditional';
-import { DEFAULT_TEXTS, MAX_BLOCKS, MAX_TEXT, SLOTS, TEXT_TOKENS, effective, isOverridden } from '../../lib/cardText';
+import { DEFAULT_TEXTS, MAX_BLOCKS, MAX_TEXT, SLOTS, TEXT_TOKENS, diffSideTexts, effective, isOverridden, resolveSideTexts } from '../../lib/cardText';
 import { cardInputFor } from '../../lib/traditionalCard';
 import { useFamilyList } from '../../hooks/useFamilyList';
 import TraditionalCard from '../public/trad/TraditionalCard';
@@ -170,7 +170,11 @@ const TOKEN_LABEL: Record<string, string> = { guest: 'पाहुना', name:
 const SLOT_LABEL: Record<BlockSlot, string> = { afterTitle: 'शीर्षक/नाम मुनि', beforeFamily: 'परिचय अनुच्छेद माथि', afterFamily: 'परिचय अनुच्छेद तल', endOfCard: 'पत्रको अन्त्यमा' };
 
 /** निमन्त्रणा व्यवस्थापन → डिजाइन → निमन्त्रणा पाठ: edit / add / delete every sentence, Nepali and English apart. */
-export function TextEditor({ value, data, onChange }: Props) {
+export function TextEditor({ value: stored, data, onChange: emitStored, side = 'groom' }: Props & { side?: 'groom' | 'bride' }) {
+  // the bride side's admin edits only her own layer (brideTexts) laid over the shared wording; everyone else edits the shared wording
+  const asBride = side === 'bride';
+  const value = useMemo(() => (asBride ? { ...stored, texts: resolveSideTexts(stored.texts, stored.brideTexts) } : stored), [asBride, stored]);
+  const onChange = (next: TraditionalInvitation) => emitStored(asBride ? { ...stored, brideTexts: diffSideTexts(stored.texts, next.texts) } : next);
   const [lang, setLang] = useState<Lang>('ne');
   const [prevSide, setPrevSide] = useState<'groom' | 'bride'>('groom');
   const { list } = useFamilyList(prevSide);
