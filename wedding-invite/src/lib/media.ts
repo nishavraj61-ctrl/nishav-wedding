@@ -1,6 +1,6 @@
 import { backendReady, firebaseApp } from './backend';
 import { blobToDataUrl, resizeToJpeg } from './image';
-import { EMPTY_MEDIA, GALLERY_CATEGORIES, type GalleryCategory, type GalleryItem, type InvitationMedia, type MusicTrack } from '../types/media';
+import { EMPTY_MEDIA, GALLERY_CATEGORIES, type GalleryCategory, type GalleryItem, type InvitationMedia, type MusicTrack, type StudioClipInfo } from '../types/media';
 
 /**
  * Data access for the invitation's music and gallery.
@@ -22,7 +22,20 @@ export function mergeMedia(raw: unknown): InvitationMedia {
   const tracks: MusicTrack[] = (Array.isArray(m.tracks) ? m.tracks : [])
     .map((t) => (t && typeof t === 'object' ? (t as Record<string, unknown>) : null))
     .filter((t): t is Record<string, unknown> => !!t && typeof t.url === 'string' && t.url !== '')
-    .map((t) => ({ id: str(t.id) || newId(), title: str(t.title) || 'Music', url: str(t.url), size: num(t.size, 0) }));
+    .map((t) => {
+      const track: MusicTrack = { id: str(t.id) || newId(), title: str(t.title) || 'Music', url: str(t.url), size: num(t.size, 0) };
+      if (typeof t.duration === 'number' && Number.isFinite(t.duration) && t.duration > 0) track.duration = t.duration;
+      const st = t.studio && typeof t.studio === 'object' ? (t.studio as Record<string, unknown>) : null;
+      if (st && Array.isArray(st.clips)) {
+        const clips: StudioClipInfo[] = st.clips
+          .map((c) => (c && typeof c === 'object' ? (c as Record<string, unknown>) : null))
+          .filter((c): c is Record<string, unknown> => !!c)
+          .slice(0, 100)
+          .map((c) => ({ name: str(c.name).slice(0, 120), start: num(c.start, 0), end: num(c.end, 0) }));
+        if (clips.length) track.studio = { clips };
+      }
+      return track;
+    });
   const items: GalleryItem[] = (Array.isArray(g.items) ? g.items : [])
     .map((t) => (t && typeof t === 'object' ? (t as Record<string, unknown>) : null))
     .filter((t): t is Record<string, unknown> => !!t && typeof t.url === 'string' && t.url !== '')
@@ -184,6 +197,17 @@ export async function uploadMusic(file: File): Promise<MusicTrack> {
   const type = file.type || 'audio/mpeg';
   const url = !backendReady ? await blobToDataUrl(file) : await storageUpload(file, `media/music-${id}-${file.name.replace(/[^\w.-]+/g, '_')}`, type);
   return { id, title, url, size: file.size };
+}
+
+/**
+ * Audio Studio: uploads the finished single MP3 as a normal music track (same place, same shape as an uploaded song),
+ * so the guest music player plays it without any change. Nothing existing is touched.
+ */
+export async function uploadStudioMix(blob: Blob, title: string, duration: number, clips: StudioClipInfo[]): Promise<MusicTrack> {
+  if (blob.size > MAX_AUDIO_BYTES) throw new Error('too-big');
+  const id = newId();
+  const url = !backendReady ? await blobToDataUrl(blob) : await storageUpload(blob, `media/music-${id}-studio.mp3`, 'audio/mpeg');
+  return { id, title: title.trim().slice(0, 80) || 'Wedding music', url, size: blob.size, duration, studio: { clips } };
 }
 
 /** Best-effort removal of files that are no longer used (Firebase only). */

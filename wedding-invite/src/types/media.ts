@@ -18,6 +18,15 @@ export interface MusicTrack {
   title: string;
   url: string; // Firebase Storage URL (demo mode: data URL kept in this browser)
   size: number; // bytes
+  /** Audio Studio tracks only: length in seconds and which parts of which songs were joined (to see what it was made from). */
+  duration?: number;
+  studio?: { clips: StudioClipInfo[] };
+}
+
+export interface StudioClipInfo {
+  name: string; // original file name
+  start: number; // seconds
+  end: number;
 }
 
 export interface GalleryItem {
