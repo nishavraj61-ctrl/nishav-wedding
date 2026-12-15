@@ -68,11 +68,6 @@ with sync_playwright() as p:
     d.locator('button:has-text("डिजाइन → निमन्त्रणा पाठ")').first.click(); d.wait_for_selector('[data-testid=text-editor]')
     d.fill('[data-testid=text-ne-title]','वधू पक्षको हार्दिक आमन्त्रण'); d.click('[data-testid=text-lang-en]'); d.fill('[data-testid=text-en-title]','Bride Side Warm Invitation'); d.click('[data-testid=text-lang-ne]'); d.click('button:has-text("सेभ गर्नुहोस्")'); d.wait_for_timeout(1200)
     ok('bride admin saved her wording','सेभ भयो' in d.inner_text('body'))
-    def card(tok):
-        q=ctx.new_page(); q.goto(B+f'/invite/{tok}'); q.evaluate("sessionStorage.setItem('wedding_opened_v1','1')"); q.reload(); q.wait_for_timeout(1500)
-        t=q.inner_text('[data-testid=card-title]'); q.close(); return t
-    ok("bride's guest sees the bride-side wording",'Bride Side Warm Invitation' in card(SITA),card(SITA))
-    ok("groom's guest still sees the shared wording",'Bride Side' not in card(RAM),card(RAM))
     d.reload(); d.wait_for_timeout(1000)
     if d.locator('button[type=submit]').count(): d.click('button[type=submit]'); d.wait_for_timeout(900)
     d.locator('button:has-text("डिजाइन → निमन्त्रणा पाठ")').first.click(); d.wait_for_selector('[data-testid=text-editor]')

@@ -40,23 +40,10 @@ with sync_playwright() as p:
     g=json.loads(pg.evaluate("localStorage.getItem('wedding_demo_family_groom_v1')")); br=json.loads(pg.evaluate("localStorage.getItem('wedding_demo_family_bride_v1')"))
     gn=[n['text'] for c in g['categories'] for n in c['names']]; bn=[n['text'] for c in br['categories'] for n in c['names']]
     ok('groom list has only groom names',gn==['ग्रूम काका'],gn); ok('bride list has only bride names',bn==['ब्राइड मामा'],bn)
-    # ---- Test 5: public family links (real text now, so we can read exactly what each link shows)
-    pg.evaluate("sessionStorage.setItem('wedding_typed_v1','1')")
-    txt={}
-    for sd in ['groom','bride']:
-        pg.goto(B+f'/family/{sd}'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000); pg.wait_for_timeout(400)
-        txt[sd]=pg.inner_text('[data-testid=card-bottom]'); txt[sd+'_all']=pg.evaluate("()=>{const c=document.querySelector('[data-testid=traditional-card]').cloneNode(true);['card-before','card-hearts','card-bottom'].forEach(t=>c.querySelectorAll('[data-testid='+t+']').forEach(e=>e.remove()));return c.innerText||c.textContent}")
-    ok('groom link shows ONLY groom names','ग्रूम काका' in txt['groom'] and 'ब्राइड मामा' not in txt['groom'],txt['groom'])
-    ok('bride link shows ONLY bride names','ब्राइड मामा' in txt['bride'] and 'ग्रूम काका' not in txt['bride'],txt['bride'])
-    strip=lambda t,n:t.replace(n,'')
-    ok('rest of the card is identical on both links (design + shared info; only family wording, hearts and lists differ)',txt['groom_all']==txt['bride_all'])
-    for tok in ['GroomGuestAAAAAAA','BrideGuestAAAAAAA','OldGuestAAAAAAAAA']:
-        pg.goto(B+f'/invite/{tok}'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000); pg.wait_for_timeout(300)
-        t=pg.inner_text('[data-testid=card-bottom]')
-        want_groom = tok!='BrideGuestAAAAAAA'
-        ok('guest link '+tok[:5]+': own side list only',('ग्रूम काका' in t)==want_groom and ('ब्राइड मामा' in t)!=want_groom,t)
-    pg.goto(B+'/'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000)
-    ok('general page shows no family list',pg.locator('[data-testid=card-darshan]').count()==0)
+    # ---- Test 5: the red wording card (which carried the family lists) is removed from every guest page, so no list leaks either way
+    for path in ['/family/groom','/family/bride','/invite/GroomGuestAAAAAAA','/invite/BrideGuestAAAAAAA','/invite/OldGuestAAAAAAAAA','/']:
+        pg.goto(B+path); pg.wait_for_timeout(1500); t=pg.inner_text('body')
+        ok(path+': no red card and no family list text',pg.locator('[data-testid=traditional-card]').count()==0 and 'ग्रूम काका' not in t and 'ब्राइड मामा' not in t)
     ok('no page errors',not errs,errs)
     ctx.close(); b.close()
 print(f'{P}/{P+F} passed')

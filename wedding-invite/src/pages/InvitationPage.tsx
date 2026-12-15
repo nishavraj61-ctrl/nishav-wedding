@@ -23,9 +23,6 @@ import { preview } from '../lib/preview';
 import type { InvitationDoc } from '../types/guest';
 import { resolveBrideTexts } from '../lib/cardText';
 import { asSide, visibleEvents, type Side } from '../lib/side';
-import { useFamilyList } from '../hooks/useFamilyList';
-import TraditionalCard from '../components/public/trad/TraditionalCard';
-import { cardInputFor } from '../lib/traditionalCard';
 
 const OPENED_KEY = 'wedding_opened_v1';
 
@@ -51,9 +48,8 @@ export default function InvitationPage({ guest, token, familySide }: { guest?: I
     const traditionalInvitation = side === 'bride' ? { ...ti, texts: resolveBrideTexts(ti.texts, ti.brideTexts) } : ti;
     return { ...fullData, events, countdownEventId, traditionalInvitation };
   }, [fullData, side]);
-  const { list: familyList } = useFamilyList(side);
   const media = useMedia();
-  const { t, nm, lang } = useLang();
+  const { t, nm } = useLang();
   const [opened, setOpened] = useState(wasOpened);
   const [started, setStarted] = useState(wasOpened);
   const [petals, setPetals] = useState(false);
@@ -71,8 +67,6 @@ export default function InvitationPage({ guest, token, familySide }: { guest?: I
 
   const greeting = guest ? t(guest.salutationNe, guest.salutationEn) : '';
 
-  const cardInput = useMemo(() => cardInputFor(data, guest ? greeting : '', side, familyList), [data, guest, greeting, side, familyList]);
-  const cardFamily = cardInput.family;
 
   const style = useMemo(() => fontVars(data.fonts) as CSSProperties, [data.fonts]);
 
@@ -119,10 +113,6 @@ export default function InvitationPage({ guest, token, familySide }: { guest?: I
         </div>
       )}
       <main>
-        <section className="bg-[#2b0508] px-2 py-4" aria-label={t('विवाह निमन्त्रणा पत्र', 'Wedding invitation')}>
-          <TraditionalCard data={data} lang={lang} family={cardFamily} guest={greeting} play={started} />
-        </section>
-        <DhakaBand />
         <Hero data={data} started={started} compact />
         <DhakaBand />
         <Blessings data={data} />
