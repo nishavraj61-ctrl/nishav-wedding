@@ -39,7 +39,7 @@ export default function AdminPage({ view = 'invitation' }: { view?: 'invitation'
       ) : user?.denied ? (
         <AccessDenied email={user.email} reason={user.denied} />
       ) : user ? (
-        view === 'guests' ? <GuestsManager email={user.demo ? 'Demo admin' : user.email} /> : view === 'media' ? <MediaManager email={user.demo ? 'Demo admin' : user.email} /> : view === 'memories' ? <MemoriesManager email={user.demo ? 'Demo admin' : user.email} /> : <AdminDashboard user={user} />
+        view === 'guests' ? <GuestsManager email={user.demo ? 'Demo admin' : user.email} /> : view === 'media' ? <MediaManager email={user.demo ? 'Demo admin' : user.email} /> : view === 'memories' ? <MemoriesManager email={user.demo ? 'Demo admin' : user.email} side={user.side} full={user.full} /> : <AdminDashboard user={user} />
       ) : (
         <AdminLogin />
       )}

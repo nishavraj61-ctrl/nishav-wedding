@@ -94,9 +94,25 @@ export function subscribeInvitation(onData: (d: InvitationData) => void, onError
   };
 }
 
-export async function saveInvitation(data: InvitationData): Promise<void> {
+/** Thrown when someone else saved the invitation after this admin opened it: nothing is overwritten. */
+export class StaleSaveError extends Error {
+  code = 'invitation/stale';
+  constructor() {
+    super('stale-save');
+  }
+}
+
+const sameInvitation = (a: InvitationData, b: InvitationData): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Saves the whole shared invitation. `base` is the version this admin started from: if the stored invitation has
+ * changed since (the other family's admin saved meanwhile), nothing is written and StaleSaveError is thrown, so one
+ * admin can never silently overwrite the other's changes.
+ */
+export async function saveInvitation(data: InvitationData, base?: InvitationData | null): Promise<void> {
   const clean = JSON.parse(JSON.stringify(data)) as InvitationData; // drops undefined values
   if (!backendReady) {
+    if (base && !sameInvitation(getDemoInvitation(), base)) throw new StaleSaveError();
     memoryDemo = clean;
     try {
       localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(clean));
@@ -106,8 +122,17 @@ export async function saveInvitation(data: InvitationData): Promise<void> {
     dataListeners.forEach((fn) => fn());
     return;
   }
-  const { doc, getFirestore, serverTimestamp, setDoc } = await import('firebase/firestore');
-  await setDoc(doc(getFirestore(firebaseApp()), 'invitation', 'main'), { ...clean, updatedAt: serverTimestamp() });
+  const { doc, getFirestore, runTransaction, serverTimestamp } = await import('firebase/firestore');
+  const db = getFirestore(firebaseApp());
+  const ref = doc(db, 'invitation', 'main');
+  await runTransaction(db, async (tx) => {
+    if (base) {
+      const snap = await tx.get(ref);
+      const current = snap.exists() ? mergeInvitation(snap.data()) : DEFAULT_INVITATION;
+      if (!sameInvitation(current, base)) throw new StaleSaveError();
+    }
+    tx.set(ref, { ...clean, updatedAt: serverTimestamp() });
+  });
 }
 
 /* ------------------------------------------------------------------ each family's own list (darshanabhilashi + prarthi) */

@@ -4,11 +4,12 @@ import { ArrowLeft, Check, ImagePlus, Link2, Loader2, Play, Trash2, X } from 'lu
 import { backendReady } from '../../lib/backend';
 import { approveSubmission, deleteMemory, itemFromUpload, memoryError, rejectSubmission, saveMemory, subscribeMemories, subscribeSubmissions, uploadMemoryFile, videoLinkItem } from '../../lib/memories';
 import { friendlyError } from '../../lib/store';
+import type { Side } from '../../lib/side';
 import { MEMORY_ALBUMS, type AlbumId, type MemoryItem, type Submission } from '../../types/memories';
 import { btnGhost, btnPrimary, btnSmall, inputCls, Toast, type ToastState } from './ui';
 
 /** /admin/memories — manage the permanent memories album and approve guest uploads. Every action saves at once. */
-export default function MemoriesManager({ email }: { email: string }) {
+export default function MemoriesManager({ email, side = 'groom', full = false }: { email: string; side?: Side; full?: boolean }) {
   const [items, setItems] = useState<MemoryItem[] | null>(null);
   const [subs, setSubs] = useState<Submission[]>([]);
   const [failed, setFailed] = useState(false);
@@ -26,8 +27,11 @@ export default function MemoriesManager({ email }: { email: string }) {
     say('error', memoryError(err) || friendlyError(err));
   };
 
-  useEffect(() => subscribeMemories(setItems, () => setFailed(true)), []);
-  useEffect(() => subscribeSubmissions(setSubs, (e) => console.warn('Submissions not loaded', e)), []);
+  // Each family's admin manages only their own family's items. Items without a side (older ones) are shared;
+  // guest uploads without a side came from the groom's guests. An admin marked `full` sees everything.
+  const mine = useCallback((s?: Side, legacy: Side | '' = '') => full || (s ? s === side : legacy === '' || legacy === side), [full, side]);
+  useEffect(() => subscribeMemories((l) => setItems(l.filter((i) => mine(i.side))), () => setFailed(true)), [mine]);
+  useEffect(() => subscribeSubmissions((l) => setSubs(l.filter((x) => mine(x.side, 'groom'))), (e) => console.warn('Submissions not loaded', e)), [mine]);
 
   const counts = useMemo(() => Object.fromEntries(MEMORY_ALBUMS.map((a) => [a.id, (items ?? []).filter((i) => i.album === a.id).length])), [items]);
   const shown = (items ?? []).filter((i) => filter === 'all' || i.album === filter);
@@ -40,7 +44,7 @@ export default function MemoriesManager({ email }: { email: string }) {
       setBusy(`${i + 1}/${list.length}`);
       try {
         const u = await uploadMemoryFile(list[i], 'memories', (p) => setBusy(`${i + 1}/${list.length} · ${Math.round(p * 100)}%`));
-        await saveMemory(itemFromUpload(u, album));
+        await saveMemory(itemFromUpload(u, album, '', side));
         ok++;
       } catch (err) {
         fail(err);
@@ -52,7 +56,7 @@ export default function MemoriesManager({ email }: { email: string }) {
   };
 
   const addLink = async () => {
-    const item = videoLinkItem(link, album);
+    const item = videoLinkItem(link, album, side);
     if (!item) return say('error', 'https:// बाट सुरु हुने YouTube वा भिडियो लिंक राख्नुहोस्। (Enter a valid https video link.)');
     setBusy('link');
     try {
@@ -84,7 +88,7 @@ export default function MemoriesManager({ email }: { email: string }) {
 
   const approve = async (s: Submission) => {
     try {
-      await approveSubmission(s, 'guests');
+      await approveSubmission({ ...s, side: s.side ?? side }, 'guests');
       say('ok', 'स्वीकृत भयो — अब सबैले देख्छन्। (Approved — now public.)');
     } catch (err) {
       fail(err);
