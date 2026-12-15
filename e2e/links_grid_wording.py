@@ -31,19 +31,11 @@ with sync_playwright() as p:
     ok('bride main copy = /family/bride',pg.evaluate("navigator.clipboard.readText()")==B+'/family/bride',pg.evaluate("navigator.clipboard.readText()"))
     pg.locator('[data-testid=link-copy-bride]').click(); pg.wait_for_timeout(400)
     ok('bride link-manager button copies her link',pg.evaluate("navigator.clipboard.readText()")==B+'/family/bride')
-    # ---- guest pages: bride-first wording on her page, original order on the groom page
-    pg.goto(B+'/admin'); pg.wait_for_timeout(500)
-    pg.evaluate("t=>{const k='wedding_demo_data_v1';const d=JSON.parse(localStorage.getItem(k)||'{}');d.traditionalInvitation=Object.assign({},d.traditionalInvitation||{},t);localStorage.setItem(k,JSON.stringify(d));localStorage.setItem('wedding_demo_bride_v1',JSON.stringify({tiGroom:t.groom,tiBride:t.bride}));}",TRAD)  # groom's data in main, her own in her document
-    for side,first in (('bride','हाम्री आयुष्मती सुपुत्री सुश्री अंकिता खड्का'),('groom','निशव गिरी')):
-        g=ctx.new_page(); g.goto(B+f'/family/{side}'); g.evaluate("sessionStorage.setItem('wedding_opened_v1','1')"); g.reload(); g.wait_for_timeout(2000)
-        txt=g.inner_text('[data-testid=card-before]') if g.locator('[data-testid=card-before]').count() else ''
-        if side=='bride':
-            ok('bride page: her family is introduced first',txt.replace('\n',' ').strip().startswith(first),txt[:120])
-            ok('bride page: groom + his parents follow, then सु-सम्पन्न हुने','निवासी' in txt and 'सुपुत्र श्री निशव गिरीसँग' in txt and 'सु-सम्पन्न हुने' in txt,txt)
-            ok('bride page: no groom-first wording ("हाम्रा आयुष्मान सुपुत्र")','हाम्रा आयुष्मान सुपुत्र' not in txt)
-        else:
-            ok('groom page: original wording and order (groom first)','हाम्रा आयुष्मान सुपुत्र' in txt and txt.index('निशव')<txt.index('अंकिता'),txt[:140])
-        g.screenshot(path=f'/tmp/lgw_{side}.png'); g.close()
+    # ---- the wording/silhouette box is removed from the card on every guest page; the first part of the card stays
+    for side in ('bride','groom'):
+        g=ctx.new_page(); g.goto(B+f'/family/{side}'); g.evaluate("sessionStorage.setItem('wedding_opened_v1','1')"); g.reload(); g.wait_for_timeout(1800)
+        ok(f'/family/{side}: card heading part stays, wording box is gone',g.locator('[data-testid=card-title]').count()==1 and g.locator('[data-testid=card-before]').count()==0 and g.locator('[data-testid=card-after]').count()==0)
+        g.close()
     ok('no page errors',not errs,errs)
     b.close()
 print(f'{sum(res)}/{len(res)} passed'); raise SystemExit(0 if all(res) else 1)

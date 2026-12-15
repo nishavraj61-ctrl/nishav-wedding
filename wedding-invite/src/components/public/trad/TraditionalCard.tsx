@@ -1,13 +1,13 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import { categoryTitleEn } from '../../../lib/family';
 import { loadFonts, resolveFont } from '../../../lib/fonts';
-import { PRESETS, familyParts, familyPartsEn } from '../../../lib/traditional';
+import { PRESETS } from '../../../lib/traditional';
 import { customBlocks, effective, fillTemplate } from '../../../lib/cardText';
 import type { BlockSlot } from '../../../types/invitation';
 import { graphemes } from '../../../hooks/useTypewriter';
 import type { Lang } from '../../../lib/lang';
 import type { InvitationData } from '../../../types/invitation';
-import { Corner, Divider, Heart, Kalash, Lotus, Profile } from './art';
+import { Corner, Divider, Heart, Kalash, Lotus } from './art';
 
 export interface CardFamily {
   side?: 'groom' | 'bride' | null;
@@ -101,7 +101,6 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
   const animate = play && !instant;
 
   const cardSide = family?.side === 'bride' ? 'bride' : 'groom';
-  const parts = en ? familyPartsEn(trad, cardSide) : familyParts(trad, cardSide);
   const firstName = (s: string) => s.trim().split(/\s+/)[0] ?? '';
   const heartA = firstName(cardSide === 'bride' ? trad.bride.name : trad.groom.name);
   const heartB = firstName(cardSide === 'bride' ? trad.groom.name : trad.bride.name);
@@ -198,30 +197,6 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
               </div>
             </div>
           )}
-        </Frame>
-
-        {/* panel 2 — family introduction around the big शुभ-विवाह */}
-        <Frame className="mt-[4cqw] text-center" style={pad}>
-          {blocks('beforeFamily', 5)}
-          {parts.before && (
-            <p style={body} data-testid="card-before">
-              <Text text={parts.before} names={parts.names} />
-            </p>
-          )}
-          <div className="flex items-end justify-between text-[color:var(--tc-gold)]" style={{ margin: '3cqw 0 2cqw', ...vis(5) }}>
-            {d.showCouple ? <Profile groom={false} className="w-[22cqw] shrink-0" /> : <span className="w-[22cqw]" />}
-            <div className="flex min-w-0 flex-1 flex-col items-center">
-              {d.showGanesh && <Kalash className="w-[16cqw]" />}
-              <span style={{ fontFamily: '"Yatra One","Rozha One",serif', fontSize: `${(en ? 5.4 : 9.5) * ts * Math.max(0.45, Math.min(1, (en ? 14 : 10) / Math.max(1, graphemes(label.wedding).length)))}cqw`, lineHeight: 1.1, marginTop: '1cqw', whiteSpace: 'nowrap', ...vis(7) }} data-testid="card-wedding">
-                {label.wedding}
-              </span>
-            </div>
-            {d.showCouple ? <Profile groom flip className="w-[22cqw] shrink-0" /> : <span className="w-[22cqw]" />}
-          </div>
-          <p style={body} data-testid="card-after">
-            <Text text={parts.after} />
-          </p>
-          {blocks('afterFamily', 9)}
         </Frame>
 
         {/* panel 3 — only दर्शनाभिलाषी | प्रार्थी (no date / venue / reception: they live in the website sections below) */}
