@@ -49,6 +49,9 @@ with sync_playwright() as p:
     ok('guest has no language switch',g.locator('[role=group][aria-label=Language]').count()==0)
     # gallery
     g.evaluate("document.getElementById('gallery').scrollIntoView()"); g.wait_for_timeout(1000)
+    ok('gallery opens in GRID view by default (5 photos)',g.locator('[data-testid=grid] button').count()==5 and g.get_attribute('[data-testid=view-grid]','aria-pressed')=='true' and g.locator('[data-testid=slideshow]').count()==0)
+    g.click('[data-testid=view-slide]'); g.wait_for_timeout(700)
+    ok('guest can switch to single/slideshow view',g.locator('[data-testid=slideshow]').count()==1)
     ok('gallery visible with 5 photos',g.locator('[data-testid=slideshow] img').count()==5)
     ok('caption reorder: first photo is 2nd item', 'Our first meeting' not in g.evaluate("document.querySelectorAll('[data-testid=slideshow] img')[0].alt"))
     g.screenshot(path='/tmp/pm_gallery.png')

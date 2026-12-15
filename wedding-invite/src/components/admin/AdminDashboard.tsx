@@ -114,8 +114,10 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
     setConfirmDiscard(false);
   };
 
+  // the groom's main link stays "/" (every link already shared keeps working); the bride's main link is her own family page
+  const mainPath = user.side === 'bride' ? '/family/bride' : '/';
   const copyLink = async () => {
-    const url = `${window.location.origin}/`;
+    const url = `${window.location.origin}${mainPath}`;
     try {
       await navigator.clipboard.writeText(url);
       say('ok', `Link copy भयो:\n${url}`);
@@ -181,7 +183,7 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
           )}
         </div>
         <div className="mx-auto mt-4 flex max-w-2xl gap-2">
-          <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-gold-400 px-4 text-base font-semibold text-maroon-950">
+          <a href={mainPath} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-gold-400 px-4 text-base font-semibold text-maroon-950">
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
             Invitation हेर्नुहोस्
           </a>
@@ -236,7 +238,7 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
           ))}
         </Section>
 
-        <Section title="निमन्त्रणा व्यवस्थापन → Link व्यवस्थापन" hint="दुलहा पक्ष र दुलही पक्षको निमन्त्रणा Link" icon={Link2}>
+        <Section title="निमन्त्रणा व्यवस्थापन → Link व्यवस्थापन" hint="तपाईंको पक्षको निमन्त्रणा Link" icon={Link2}>
           <LinkManager mySide={user.side} />
         </Section>
 

@@ -29,8 +29,8 @@ export default function LinkManager({ mySide }: { mySide: Side }) {
   };
   return (
     <div className="space-y-4">
-      <p className="rounded-xl bg-ivory-100 px-4 py-3 text-base text-maroon-900/80">दुवै link मा एउटै कार्ड हुन्छ; फरक भनेको दर्शनाभिलाषी र प्रार्थी मात्र। व्यक्तिगत पाहुना link (/invite/…) ले पाहुनाकै पक्षको सूची आफैं देखाउँछ।</p>
-      {SIDES.map((s) => (
+      <p className="rounded-xl bg-ivory-100 px-4 py-3 text-base text-maroon-900/80">यो तपाईंको पक्षको link हो। व्यक्तिगत पाहुना link (/invite/…) ले पाहुनाकै पक्षको सूची आफैं देखाउँछ।</p>
+      {SIDES.filter((s) => s === mySide).map((s) => (
         <div key={s} className={`space-y-2 rounded-2xl border p-3 ${s === mySide ? 'border-crimson-600' : 'border-gold-500/50'}`} data-testid={`link-${s}`}>
           <p className="font-semibold text-crimson-700">{SIDE_LABEL[s].ne}को निमन्त्रणा Link {s === mySide && '(तपाईंको)'}</p>
           <p className="break-all rounded-lg bg-white px-3 py-2 text-sm text-maroon-900" data-testid={`link-url-${s}`}>{url(s)}</p>

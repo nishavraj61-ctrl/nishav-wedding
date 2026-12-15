@@ -10,6 +10,7 @@ import type { InvitationData } from '../../../types/invitation';
 import { Corner, Divider, Heart, Kalash, Lotus, Profile } from './art';
 
 export interface CardFamily {
+  side?: 'groom' | 'bride' | null;
   darshan: { title: string; names: string[] }[];
   prarthi: string[];
   prarthiContact: string;
@@ -99,10 +100,11 @@ export default function TraditionalCard({ data, lang, family, guest = '', play =
   // Only DECORATION animates (gold glow on borders / ornaments). All text is written from the start.
   const animate = play && !instant;
 
-  const parts = en ? familyPartsEn(trad) : familyParts(trad);
+  const cardSide = family?.side === 'bride' ? 'bride' : 'groom';
+  const parts = en ? familyPartsEn(trad, cardSide) : familyParts(trad, cardSide);
   const firstName = (s: string) => s.trim().split(/\s+/)[0] ?? '';
-  const heartA = firstName(trad.groom.name);
-  const heartB = firstName(trad.bride.name);
+  const heartA = firstName(cardSide === 'bride' ? trad.bride.name : trad.groom.name);
+  const heartB = firstName(cardSide === 'bride' ? trad.groom.name : trad.bride.name);
   const bs = d.bodySize;
   const ts = d.titleSize;
   const sp = d.paragraphSpacing;

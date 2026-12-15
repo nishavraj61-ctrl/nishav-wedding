@@ -140,3 +140,36 @@ export function diffSideTexts(shared: TraditionalTexts, full: TraditionalTexts):
   };
   return { ne: one('ne'), en: one('en') };
 }
+
+/**
+ * The bride side's own starting wording. Her family is introduced first: her name and parents, then the groom and his parents.
+ * Only a starting point: she can edit every sentence (her edits are stored in brideTexts and win over this).
+ */
+export const BRIDE_DEFAULTS: Record<TextLang, { groom: string; bride: string }> = {
+  ne: {
+    bride: 'हाम्री आयुष्मती सुपुत्री [सुश्री {name}] [(सुपुत्री: {parents})] [{extra}] को',
+    groom: '[{address} निवासी] [{parents}का] आयुष्मान सुपुत्र [श्री {name}सँग]',
+  },
+  en: {
+    bride: 'our dear daughter [{name}] [(daughter of {parents})][, {extra}]',
+    groom: 'with [{name}] [(son of {parents})][, {extra}][, of {address}]',
+  },
+};
+
+/** The shared wording, with the groom/bride sentence parts replaced by the bride side's own (groom-first wording is not hers). */
+function withBrideDefaults(shared: TraditionalTexts): TraditionalTexts {
+  const one = (l: TextLang): LangTexts => ({ values: { ...shared[l].values, ...BRIDE_DEFAULTS[l] }, custom: shared[l].custom });
+  return { ne: one('ne'), en: one('en') };
+}
+
+/** What the bride's guests see (and what her admin edits): bride-first starting wording, then the shared wording, then her own edits. */
+export function resolveBrideTexts(shared: TraditionalTexts, bride: TraditionalTexts | undefined): TraditionalTexts {
+  return resolveSideTexts(withBrideDefaults(shared), bride ?? emptyTexts());
+}
+
+/** The inverse for her editor: only what differs from the bride-first starting wording is stored. */
+export function diffBrideTexts(shared: TraditionalTexts, full: TraditionalTexts): TraditionalTexts {
+  const d = diffSideTexts(withBrideDefaults(shared), full);
+  for (const l of ['ne', 'en'] as const) for (const k of ['groom', 'bride'] as const) if (full[l].values[k] === undefined) delete d[l].values[k]; // reset = back to her starting wording
+  return d;
+}

@@ -199,7 +199,7 @@ function layout(ctx: Ctx, input: TraditionalLayoutInput, pal: Palette, family: s
 
   /* ---------------------------------------------------------------- panel 2 */
   {
-    const parts = familyParts(trad);
+    const parts = familyParts(trad, input.family.side === 'bride' ? 'bride' : 'groom');
     const padX = 60;
     const innerW = W - padX * 2;
     const bodySize = 36 * bs;

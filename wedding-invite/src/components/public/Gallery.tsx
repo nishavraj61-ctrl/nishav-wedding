@@ -195,7 +195,7 @@ function Grid({ items, onOpen }: { items: GalleryItem[]; onOpen: (i: number) => 
 export default function Gallery({ gallery }: { gallery: InvitationMedia['gallery'] }) {
   const { t } = useLang();
   const [cat, setCat] = useState<GalleryCategory | 'all'>('all');
-  const [view, setView] = useState<'slide' | 'grid'>('slide');
+  const [view, setView] = useState<'slide' | 'grid'>('grid');
   const [box, setBox] = useState<number | null>(null);
 
   const present = useMemo(() => GALLERY_CATEGORIES.filter((c) => gallery.items.some((it) => it.category === c.id)), [gallery.items]);
