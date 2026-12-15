@@ -100,15 +100,6 @@ export default function Hero({ data, started, guestGreeting, compact = false }: 
           <p className="font-name text-gold-gradient text-5xl leading-tight sm:text-7xl">{bride}</p>
         </div>
 
-        {data.photos.couple && (
-          <div className="rise-zoom relative mx-auto mt-10 aspect-[3/4] w-56 sm:w-64" style={d(2)}>
-            <div className="absolute -inset-3 rounded-t-[999px] border border-gold-400/70" />
-            <div className="absolute inset-0 overflow-hidden rounded-t-[999px] border-2 border-gold-400 bg-brick-900">
-              <img src={data.photos.couple} alt={`${groom} & ${bride}`} width={640} height={853} className="h-full w-full object-cover" fetchPriority="high" decoding="async" />
-            </div>
-          </div>
-        )}
-
         {!compact && (
           <p className="font-body rise mx-auto mt-7 max-w-md text-lg leading-relaxed text-ivory-100/90" style={d(2.05)}>
             {t(data.heroMessageNe, data.heroMessageEn)}
