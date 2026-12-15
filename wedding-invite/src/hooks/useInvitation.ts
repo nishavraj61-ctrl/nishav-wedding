@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { backendReady } from '../lib/backend';
 import { DEFAULT_INVITATION } from '../lib/defaults';
 import { getDemoInvitation, subscribeInvitation } from '../lib/store';
+import type { Side } from '../lib/side';
 import type { InvitationData } from '../types/invitation';
 
 export interface InvitationState {
@@ -16,10 +17,10 @@ export interface InvitationState {
  * invitation within a moment, on the same permanent link.
  * Without Firebase: local demo data from this browser.
  */
-export function useInvitation(): InvitationState {
+export function useInvitation(side: Side | null = null): InvitationState {
   const [state, setState] = useState<InvitationState>(() => ({
-    data: backendReady ? DEFAULT_INVITATION : getDemoInvitation(),
-    loading: backendReady,
+    data: backendReady ? DEFAULT_INVITATION : getDemoInvitation(), // (the bride's own content loads right after; `loading` covers it)
+    loading: backendReady || side === 'bride',
     error: null,
   }));
 
@@ -31,8 +32,9 @@ export function useInvitation(): InvitationState {
           console.error('Invitation load failed', err);
           setState((s) => ({ ...s, loading: false, error: 'load-failed' }));
         },
+        side,
       ),
-    [],
+    [side],
   );
 
   return state;

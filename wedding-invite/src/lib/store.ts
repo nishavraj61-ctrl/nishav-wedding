@@ -3,6 +3,7 @@ import { backendReady, firebaseApp } from './backend';
 import { DEFAULT_INVITATION } from './defaults';
 import { blobToDataUrl, resizeToJpeg } from './image';
 import { mergeInvitation } from './merge';
+import { applyOverlay, blankOverlay, normalizeOverlay, pickOverlay, type SideOverlay } from './sideData';
 import { DARSHAN_DOC, emptyFamilyList, mergeFamilyList, type FamilyList } from './family';
 import type { InvitationData } from '../types/invitation';
 
@@ -57,7 +58,56 @@ function readDemoAdmin(): boolean {
 
 /* ------------------------------------------------------------------ invitation data */
 
-export function subscribeInvitation(onData: (d: InvitationData) => void, onError: (e: unknown) => void): () => void {
+const DEMO_BRIDE_KEY = 'wedding_demo_bride_v1';
+let memoryBride: SideOverlay | null = null;
+function getDemoBride(): SideOverlay {
+  try {
+    const raw = localStorage.getItem(DEMO_BRIDE_KEY);
+    if (raw) return normalizeOverlay(JSON.parse(raw));
+  } catch {
+    /* fall through */
+  }
+  return memoryBride ?? blankOverlay();
+}
+
+/**
+ * Live invitation content. With side = 'bride' the bride family's own names, dates, venues and contact (invitation/side-bride,
+ * blank until she fills it) are laid over the shared content; anyone else gets invitation/main exactly as before.
+ */
+export function subscribeInvitation(onData: (d: InvitationData) => void, onError: (e: unknown) => void, side: Side | null = null): () => void {
+  if (side === 'bride') return subscribeBride(onData, onError);
+  return subscribeMain(onData, onError);
+}
+
+function subscribeBride(onData: (d: InvitationData) => void, onError: (e: unknown) => void): () => void {
+  let main: InvitationData | null = null;
+  let ov: SideOverlay | null = null;
+  const emit = () => {
+    if (main && ov) onData(applyOverlay(main, ov));
+  };
+  const u1 = subscribeMain((d) => { main = d; emit(); }, onError);
+  if (!backendReady) {
+    const push = () => { ov = getDemoBride(); emit(); };
+    push();
+    dataListeners.add(push);
+    return () => { u1(); dataListeners.delete(push); };
+  }
+  let cancelled = false;
+  let unsub: () => void = () => {};
+  void (async () => {
+    try {
+      const { doc, getFirestore, onSnapshot } = await import('firebase/firestore');
+      if (cancelled) return;
+      const db = getFirestore(firebaseApp());
+      unsub = onSnapshot(doc(db, 'invitation', 'side-bride'), (snap) => { ov = snap.exists() ? normalizeOverlay(snap.data()) : blankOverlay(); emit(); }, (err) => onError(err));
+    } catch (err) {
+      onError(err);
+    }
+  })();
+  return () => { cancelled = true; u1(); unsub(); };
+}
+
+function subscribeMain(onData: (d: InvitationData) => void, onError: (e: unknown) => void): () => void {
   if (!backendReady) {
     const push = () => onData(getDemoInvitation());
     const onStorage = (e: StorageEvent) => {
@@ -109,15 +159,30 @@ const sameInvitation = (a: InvitationData, b: InvitationData): boolean => JSON.s
  * changed since (the other family's admin saved meanwhile), nothing is written and StaleSaveError is thrown, so one
  * admin can never silently overwrite the other's changes.
  */
-export async function saveInvitation(data: InvitationData, base?: InvitationData | null): Promise<void> {
+export async function saveInvitation(data: InvitationData, base?: InvitationData | null, side: Side | null = null): Promise<void> {
   const clean = JSON.parse(JSON.stringify(data)) as InvitationData; // drops undefined values
+  const bride = side === 'bride';
   if (!backendReady) {
-    if (base && !sameInvitation(getDemoInvitation(), base)) throw new StaleSaveError();
-    memoryDemo = clean;
-    try {
-      localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(clean));
-    } catch {
-      /* kept in memory only */
+    const main = getDemoInvitation();
+    const current = bride ? applyOverlay(main, getDemoBride()) : main;
+    if (base && !sameInvitation(current, base)) throw new StaleSaveError();
+    if (bride) {
+      // her own fields go to her own document; the shared part is written back with the groom's fields untouched
+      const nextMain = applyOverlay(clean, pickOverlay(main));
+      const ov = pickOverlay(clean);
+      memoryBride = ov;
+      try { localStorage.setItem(DEMO_BRIDE_KEY, JSON.stringify(ov)); } catch { /* memory only */ }
+      if (!sameInvitation(nextMain, main)) {
+        memoryDemo = nextMain;
+        try { localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(nextMain)); } catch { /* memory only */ }
+      }
+    } else {
+      memoryDemo = clean;
+      try {
+        localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(clean));
+      } catch {
+        /* kept in memory only */
+      }
     }
     dataListeners.forEach((fn) => fn());
     return;
@@ -125,13 +190,21 @@ export async function saveInvitation(data: InvitationData, base?: InvitationData
   const { doc, getFirestore, runTransaction, serverTimestamp } = await import('firebase/firestore');
   const db = getFirestore(firebaseApp());
   const ref = doc(db, 'invitation', 'main');
+  const bref = doc(db, 'invitation', 'side-bride');
   await runTransaction(db, async (tx) => {
-    if (base) {
-      const snap = await tx.get(ref);
-      const current = snap.exists() ? mergeInvitation(snap.data()) : DEFAULT_INVITATION;
-      if (!sameInvitation(current, base)) throw new StaleSaveError();
+    const snap = await tx.get(ref);
+    const current = snap.exists() ? mergeInvitation(snap.data()) : DEFAULT_INVITATION;
+    if (!bride) {
+      if (base && !sameInvitation(current, base)) throw new StaleSaveError();
+      tx.set(ref, { ...clean, updatedAt: serverTimestamp() });
+      return;
     }
-    tx.set(ref, { ...clean, updatedAt: serverTimestamp() });
+    const bsnap = await tx.get(bref);
+    const ov = bsnap.exists() ? normalizeOverlay(bsnap.data()) : blankOverlay();
+    if (base && !sameInvitation(applyOverlay(current, ov), base)) throw new StaleSaveError();
+    tx.set(bref, { ...pickOverlay(clean), updatedAt: serverTimestamp() });
+    const nextMain = applyOverlay(clean, pickOverlay(current)); // shared parts from her draft, the groom's own fields untouched
+    if (!sameInvitation(nextMain, current)) tx.set(ref, { ...nextMain, updatedAt: serverTimestamp() });
   });
 }
 

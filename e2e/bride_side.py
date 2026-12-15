@@ -64,6 +64,7 @@ with sync_playwright() as p:
     if d.locator('button[type=submit]').count(): d.click('button[type=submit]'); d.wait_for_timeout(900)
     if 'दुलहा' in d.inner_text('[data-testid=my-side]'): d.click('[data-testid=demo-switch-side]'); d.wait_for_timeout(600)
     ok('now acting as bride admin','दुलही' in d.inner_text('[data-testid=my-side]'))
+    for i,v in (('groom-ne','वर'),('groom-en','VAR'),('bride-ne','वधू'),('bride-en','VADHU')): d.fill('#'+i,v)  # her own names (her side starts blank)
     d.locator('button:has-text("डिजाइन → निमन्त्रणा पाठ")').first.click(); d.wait_for_selector('[data-testid=text-editor]')
     d.fill('[data-testid=text-ne-title]','वधू पक्षको हार्दिक आमन्त्रण'); d.click('[data-testid=text-lang-en]'); d.fill('[data-testid=text-en-title]','Bride Side Warm Invitation'); d.click('[data-testid=text-lang-ne]'); d.click('button:has-text("सेभ गर्नुहोस्")'); d.wait_for_timeout(1200)
     ok('bride admin saved her wording','सेभ भयो' in d.inner_text('body'))
