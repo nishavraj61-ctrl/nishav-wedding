@@ -41,7 +41,7 @@ function wasOpened(): boolean {
 export default function InvitationPage({ guest, token, familySide }: { guest?: InvitationDoc; token?: string; familySide?: Side }) {
   // which family's darshanabhilashi list this visitor sees: the guest's own side, else the family link's side, else none
   const side: Side | null = guest ? asSide(guest.side) : (familySide ?? null);
-  const { data: fullData, loading, error } = useInvitation();
+  const { data: fullData, loading, error } = useInvitation(side);
   // each guest sees the shared events and the events of their own side only
   const data = useMemo(() => {
     const events = visibleEvents(fullData.events, side);

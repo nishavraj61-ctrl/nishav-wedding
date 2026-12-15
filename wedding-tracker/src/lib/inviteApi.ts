@@ -3,6 +3,8 @@ import { backendReady, firebaseApp } from './backend';
 import { db } from './db';
 import { DEFAULT_INVITATION } from '@invite/lib/defaults';
 import { mergeInvitation } from '@invite/lib/merge';
+import { getSide } from '@invite/lib/side';
+import { applyOverlay, blankOverlay, normalizeOverlay, pickOverlay, type SideOverlay } from '@invite/lib/sideData';
 import type { InvitationData } from '@invite/types/invitation';
 import type { Guest } from '../types';
 import type { Lang } from './i18n';
@@ -39,25 +41,44 @@ export function previewUrl(base: string, guest: Guest | null, o: PreviewOptions)
     q.set('pm', String(guest.maxAttendees));
     return `${base}/invite/${guest.token}?${q.toString()}`;
   }
-  return `${base}/?${q.toString()}`;
+  // no guest chosen: the general page of the admin's own family (the bride's has her own link, the groom's stays "/")
+  return `${base}${getSide() === 'bride' ? '/family/bride' : '/'}?${q.toString()}`;
 }
 
 const DEMO_DATA_KEY = 'wedding_demo_data_v1'; // same key the invitation site uses in demo mode
 
-/** Latest saved invitation design, used to draw the personal PNG card. */
+const DEMO_BRIDE_KEY = 'wedding_demo_bride_v1'; // same key the invitation site uses for the bride family's own content
+
+function demoBride(): SideOverlay {
+  try {
+    const raw = localStorage.getItem(DEMO_BRIDE_KEY);
+    if (raw) return normalizeOverlay(JSON.parse(raw));
+  } catch {
+    /* blank */
+  }
+  return blankOverlay();
+}
+
+/** Latest saved invitation design, used to draw the personal PNG card. The bride's admin gets her own family's content laid over the shared design. */
 export async function loadInvitationData(): Promise<InvitationData> {
+  const bride = getSide() === 'bride';
   if (!backendReady) {
+    let main = DEFAULT_INVITATION;
     try {
       const raw = localStorage.getItem(DEMO_DATA_KEY);
-      if (raw) return mergeInvitation(JSON.parse(raw));
+      if (raw) main = mergeInvitation(JSON.parse(raw));
     } catch {
       /* use default */
     }
-    return DEFAULT_INVITATION;
+    return bride ? applyOverlay(main, demoBride()) : main;
   }
   const { doc, getDoc, getFirestore } = await import('firebase/firestore');
-  const snap = await getDoc(doc(getFirestore(firebaseApp()), 'invitation', 'main'));
-  return snap.exists() ? mergeInvitation(snap.data()) : DEFAULT_INVITATION;
+  const db = getFirestore(firebaseApp());
+  const snap = await getDoc(doc(db, 'invitation', 'main'));
+  const main = snap.exists() ? mergeInvitation(snap.data()) : DEFAULT_INVITATION;
+  if (!bride) return main;
+  const b = await getDoc(doc(db, 'invitation', 'side-bride'));
+  return applyOverlay(main, b.exists() ? normalizeOverlay(b.data()) : blankOverlay());
 }
 
 /** Same language helpers the public invitation uses when it draws the card (see invitation LangProvider). */
@@ -100,7 +121,7 @@ const demoListeners = new Set<() => void>();
 export function subscribeInvitationData(onData: (d: InvitationData) => void, onError: (e: unknown) => void): () => void {
   if (!backendReady) {
     const push = () => void loadInvitationData().then(onData, onError);
-    const onStorage = (e: StorageEvent) => e.key === DEMO_DATA_KEY && push();
+    const onStorage = (e: StorageEvent) => (e.key === DEMO_DATA_KEY || e.key === DEMO_BRIDE_KEY) && push();
     push();
     demoListeners.add(push);
     window.addEventListener('storage', onStorage);
@@ -115,7 +136,18 @@ export function subscribeInvitationData(onData: (d: InvitationData) => void, onE
     try {
       const { doc, getFirestore, onSnapshot } = await import('firebase/firestore');
       if (cancelled) return;
-      unsub = onSnapshot(doc(getFirestore(firebaseApp()), 'invitation', 'main'), (snap) => onData(snap.exists() ? mergeInvitation(snap.data()) : DEFAULT_INVITATION), onError);
+      const db = getFirestore(firebaseApp());
+      if (getSide() !== 'bride') {
+        unsub = onSnapshot(doc(db, 'invitation', 'main'), (snap) => onData(snap.exists() ? mergeInvitation(snap.data()) : DEFAULT_INVITATION), onError);
+        return;
+      }
+      // the bride's admin sees (and edits) her own family's content, laid over the shared design
+      let main: InvitationData | null = null;
+      let ov: SideOverlay | null = null;
+      const emit = () => main && ov && onData(applyOverlay(main, ov));
+      const u1 = onSnapshot(doc(db, 'invitation', 'main'), (snap) => { main = snap.exists() ? mergeInvitation(snap.data()) : DEFAULT_INVITATION; emit(); }, onError);
+      const u2 = onSnapshot(doc(db, 'invitation', 'side-bride'), (snap) => { ov = snap.exists() ? normalizeOverlay(snap.data()) : blankOverlay(); emit(); }, onError);
+      unsub = () => { u1(); u2(); };
     } catch (e) {
       onError(e);
     }
@@ -126,16 +158,40 @@ export function subscribeInvitationData(onData: (d: InvitationData) => void, onE
   };
 }
 
-/** Saves the central record. Every guest link reads it, so every link shows the new details. No guest record is touched. */
+/**
+ * Saves the invitation. The groom's admin writes the central record (invitation/main) exactly as before.
+ * The bride's admin writes her own names, dates, venues and contact to invitation/side-bride, and only the shared
+ * design parts to main - the groom's own fields in main are never touched.
+ */
 export async function saveInvitationData(data: InvitationData): Promise<void> {
   const clean = JSON.parse(JSON.stringify(data)) as InvitationData;
+  const bride = getSide() === 'bride';
   if (!backendReady) {
-    localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(clean));
+    if (bride) {
+      let main = DEFAULT_INVITATION;
+      try { const raw = localStorage.getItem(DEMO_DATA_KEY); if (raw) main = mergeInvitation(JSON.parse(raw)); } catch { /* default */ }
+      localStorage.setItem(DEMO_BRIDE_KEY, JSON.stringify(pickOverlay(clean)));
+      localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(applyOverlay(clean, pickOverlay(main))));
+    } else {
+      localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(clean));
+    }
     demoListeners.forEach((f) => f());
     return;
   }
-  const { doc, getFirestore, serverTimestamp, setDoc } = await import('firebase/firestore');
-  await setDoc(doc(getFirestore(firebaseApp()), 'invitation', 'main'), { ...clean, updatedAt: serverTimestamp() });
+  const { doc, getFirestore, runTransaction, serverTimestamp, setDoc } = await import('firebase/firestore');
+  const db = getFirestore(firebaseApp());
+  if (!bride) {
+    await setDoc(doc(db, 'invitation', 'main'), { ...clean, updatedAt: serverTimestamp() });
+    return;
+  }
+  const ref = doc(db, 'invitation', 'main');
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const current = snap.exists() ? mergeInvitation(snap.data()) : DEFAULT_INVITATION;
+    tx.set(doc(db, 'invitation', 'side-bride'), { ...pickOverlay(clean), updatedAt: serverTimestamp() });
+    const nextMain = applyOverlay(clean, pickOverlay(current));
+    if (JSON.stringify(nextMain) !== JSON.stringify(current)) tx.set(ref, { ...nextMain, updatedAt: serverTimestamp() });
+  });
 }
 
 export function useInvitationData(): { data: InvitationData | null; error: boolean } {

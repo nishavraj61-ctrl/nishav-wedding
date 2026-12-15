@@ -54,8 +54,9 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
           console.error('Admin load failed', err);
           setLoadFailed(true);
         },
+        user.side,
       ),
-    [],
+    [user.side],
   );
 
   const dirty = draft !== null && saved !== null && keyOf(draft) !== keyOf(saved);
@@ -87,7 +88,7 @@ export default function AdminDashboard({ user }: { user: AdminUser }) {
     }
     setSaving(true);
     try {
-      await saveInvitation(data, baseRef.current);
+      await saveInvitation(data, baseRef.current, user.side);
       baseRef.current = mergeInvitation(data);
       setDraft(data);
       say('ok', 'सेभ भयो। Invitation अपडेट भयो, link उही छ।\n(Saved. The same link now shows the new details.)');

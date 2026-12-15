@@ -33,7 +33,7 @@ with sync_playwright() as p:
     ok('bride link-manager button copies her link',pg.evaluate("navigator.clipboard.readText()")==B+'/family/bride')
     # ---- guest pages: bride-first wording on her page, original order on the groom page
     pg.goto(B+'/admin'); pg.wait_for_timeout(500)
-    pg.evaluate("t=>{const k='wedding_demo_data_v1';const d=JSON.parse(localStorage.getItem(k)||'{}');d.traditionalInvitation=Object.assign({},d.traditionalInvitation||{},t);localStorage.setItem(k,JSON.stringify(d));}",TRAD)
+    pg.evaluate("t=>{const k='wedding_demo_data_v1';const d=JSON.parse(localStorage.getItem(k)||'{}');d.traditionalInvitation=Object.assign({},d.traditionalInvitation||{},t);localStorage.setItem(k,JSON.stringify(d));localStorage.setItem('wedding_demo_bride_v1',JSON.stringify({tiGroom:t.groom,tiBride:t.bride}));}",TRAD)  # groom's data in main, her own in her document
     for side,first in (('bride','हाम्री आयुष्मती सुपुत्री सुश्री अंकिता खड्का'),('groom','निशव गिरी')):
         g=ctx.new_page(); g.goto(B+f'/family/{side}'); g.evaluate("sessionStorage.setItem('wedding_opened_v1','1')"); g.reload(); g.wait_for_timeout(2000)
         txt=g.inner_text('[data-testid=card-before]') if g.locator('[data-testid=card-before]').count() else ''

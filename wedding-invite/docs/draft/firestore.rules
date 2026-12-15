@@ -16,7 +16,14 @@ service cloud.firestore {
     // (The two family lists live in their own documents below, so each family's admin can be limited to its own.)
     match /invitation/{id} {
       allow read: if true;
-      allow write: if isAdmin() && id != 'darshan-groom' && id != 'darshan-bride';
+      allow write: if isAdmin() && id != 'darshan-groom' && id != 'darshan-bride' && id != 'side-bride';
+    }
+
+    // The bride family's own names, dates/events, venues and contact (the groom's stay in invitation/main).
+    // Public read (her guests' page shows it); write only by a bride-side admin (or an admin marked full).
+    match /invitation/side-bride {
+      allow read: if true;
+      allow write: if mayEditFamily('bride');
     }
 
     // Each family's darshanabhilashi + prarthi list. Public read (the guest page of that family shows it);
