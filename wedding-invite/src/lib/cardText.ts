@@ -18,7 +18,7 @@ export const DEFAULT_TEXTS: Record<TextLang, Record<TextKey, string>> = {
     title: 'हार्दिक निमन्त्रणा',
     greeting: '{guest}',
     groom: '[{address} निवासी] हाम्रा आयुष्मान सुपुत्र [श्री {name}] [(सुपुत्रः {parents})] [{extra}] को',
-    bride: '[{address} निवासी] [{parents} की] आयुष्मती सुपुत्री [सुश्री {name}] [{extra}] का साथ',
+    bride: '[{address} निवासी] हाम्री आयुष्मती सुपुत्री [सुश्री {name}] [(सुपुत्री: {parents})] [{extra}] सँग',
     mainBefore: DEFAULT_BEFORE,
     wedding: 'शुभ-विवाह',
     mainAfter: DEFAULT_AFTER,
@@ -148,7 +148,7 @@ export function diffSideTexts(shared: TraditionalTexts, full: TraditionalTexts):
 export const BRIDE_DEFAULTS: Record<TextLang, { groom: string; bride: string }> = {
   ne: {
     bride: 'हाम्री आयुष्मती सुपुत्री [सुश्री {name}] [(सुपुत्री: {parents})] [{extra}] को',
-    groom: '[{address} निवासी] [{parents}का] आयुष्मान सुपुत्र [श्री {name}सँग]',
+    groom: '[{address} निवासी] हाम्रा आयुष्मान सुपुत्र [श्री {name}] [(सुपुत्रः {parents})] [{extra}] सँग',
   },
   en: {
     bride: 'our dear daughter [{name}] [(daughter of {parents})][, {extra}]',

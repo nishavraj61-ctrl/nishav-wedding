@@ -10,7 +10,7 @@ describe('family sentence', () => {
       { name: 'क', fatherName: 'ख', motherName: 'ग', address: 'काठमाडौं' },
       { name: 'घ', fatherName: 'ङ', motherName: 'च', address: 'ललितपुर' },
     ));
-    expect(s).toBe(`काठमाडौं निवासी हाम्रा आयुष्मान सुपुत्र श्री क (सुपुत्रः श्री ख तथा श्रीमती ग) को ललितपुर निवासी श्रीमान् ङ तथा श्रीमती च की आयुष्मती सुपुत्री सुश्री घ का साथ ${DEFAULT_BLESSING}`);
+    expect(s).toBe(`काठमाडौं निवासी हाम्रा आयुष्मान सुपुत्र श्री क (सुपुत्रः श्री ख तथा श्रीमती ग) को ललितपुर निवासी हाम्री आयुष्मती सुपुत्री सुश्री घ (सुपुत्री: श्रीमान् ङ तथा श्रीमती च) सँग ${DEFAULT_BLESSING}`);
   });
   it('स्व. only for a late father', () => {
     expect(groomPart(side({ name: 'क', fatherName: 'ख', fatherStatus: 'late' }))).toContain('स्व. ख');
@@ -20,7 +20,7 @@ describe('family sentence', () => {
   it('no empty brackets or lone तथा श्रीमती', () => {
     const s = familySentence(T({ name: 'क' }, { name: 'घ', motherName: 'च' }));
     expect(s).not.toMatch(/\(\s*\)|\(सुपुत्र:\s*\)|तथा श्रीमती\s*(की|$)|निवासी\s+निवासी/);
-    expect(s).toContain('श्रीमती च की आयुष्मती सुपुत्री सुश्री घ');
+    expect(s).toContain('हाम्री आयुष्मती सुपुत्री सुश्री घ (सुपुत्री: श्रीमती च) सँग');
     expect(s).not.toContain('तथा श्रीमती च');
   });
   it('no address → no address sentence', () => {
@@ -28,7 +28,7 @@ describe('family sentence', () => {
   });
   it('bride name missing adapts', () => {
     const s = familySentence(T({ name: 'क' }, { fatherName: 'ङ', motherName: 'च' }));
-    expect(s).toContain('श्रीमान् ङ तथा श्रीमती च की आयुष्मती सुपुत्री का साथ');
+    expect(s).toContain('हाम्री आयुष्मती सुपुत्री (सुपुत्री: श्रीमान् ङ तथा श्रीमती च) सँग');
     expect(s).not.toContain('सुश्री');
   });
   it('only groom: no dangling का साथ', () => {
@@ -41,7 +41,7 @@ describe('family sentence', () => {
   });
   it('custom message replaces default; leading का साथ is not doubled', () => {
     const s = familySentence(T({ name: 'क' }, { name: 'घ' }, 'का साथ हाम्रो विवाह हुँदैछ।'));
-    expect(s.match(/का साथ/g)?.length).toBe(1);
+    expect(s).not.toContain('का साथ का साथ');
     expect(s.endsWith('हाम्रो विवाह हुँदैछ।')).toBe(true);
   });
   it('extra identity is included only when given', () => {
@@ -78,7 +78,7 @@ describe('sentence split + English', () => {
 
 import { DEFAULT_TEXTS, fillTemplate, mergeTexts } from './cardText';
 describe('exact corrected family introduction (default template)', () => {
-  const EXACT = 'हाम्रा आयुष्मान सुपुत्र श्री निशब गिरी (सुपुत्रः स्व. नरेश गिरी तथा श्रीमती ईश्वरी कुमारी गिरी) को मूलपानी काठमाडौँ निवासी श्रीमान् जीत बहादुर खड्का तथा श्रीमती रेणुका खड्का की आयुष्मती सुपुत्री सुश्री अंकिता खड्का का साथ सु-सम्पन्न हुने';
+  const EXACT = 'हाम्रा आयुष्मान सुपुत्र श्री निशब गिरी (सुपुत्रः स्व. नरेश गिरी तथा श्रीमती ईश्वरी कुमारी गिरी) को मूलपानी काठमाडौँ निवासी हाम्री आयुष्मती सुपुत्री सुश्री अंकिता खड्का (सुपुत्री: श्रीमान् जीत बहादुर खड्का तथा श्रीमती रेणुका खड्का) सँग सु-सम्पन्न हुने';
   const data = T2n();
   function T2n() {
     return {

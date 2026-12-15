@@ -39,8 +39,8 @@ with sync_playwright() as p:
         txt=g.inner_text('[data-testid=card-before]') if g.locator('[data-testid=card-before]').count() else ''
         if side=='bride':
             ok('bride page: her family is introduced first',txt.replace('\n',' ').strip().startswith(first),txt[:120])
-            ok('bride page: groom + his parents follow, then सु-सम्पन्न हुने','निवासी' in txt and 'सुपुत्र श्री निशव गिरीसँग' in txt and 'सु-सम्पन्न हुने' in txt,txt)
-            ok('bride page: no groom-first wording ("हाम्रा आयुष्मान सुपुत्र")','हाम्रा आयुष्मान सुपुत्र' not in txt)
+            ok('bride page: groom + his parents follow, then सु-सम्पन्न हुने','निवासी' in txt and 'सुपुत्र श्री निशव गिरी (' in txt and 'सँग सु-सम्पन्न हुने' in txt and 'सु-सम्पन्न हुने' in txt,txt)
+            ok('bride page: bride family comes first, then the groom family','हाम्री आयुष्मती' in txt and 'हाम्रा आयुष्मान' in txt and txt.index('हाम्री आयुष्मती')<txt.index('हाम्रा आयुष्मान'))
         else:
             ok('groom page: original wording and order (groom first)','हाम्रा आयुष्मान सुपुत्र' in txt and txt.index('निशव')<txt.index('अंकिता'),txt[:140])
         g.screenshot(path=f'/tmp/lgw_{side}.png'); g.close()

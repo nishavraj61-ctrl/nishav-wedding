@@ -46,7 +46,7 @@ describe('bride-first starting wording', () => {
     const p = familyParts({ ...t, texts: resolveBrideTexts(t.texts, t.brideTexts) }, 'bride');
     expect(p.before.startsWith('हाम्री आयुष्मती सुपुत्री सुश्री अंकिता खड्का (सुपुत्री: श्रीमान् जीत बहादुर खड्का तथा श्रीमती रेणुका खड्का) को')).toBe(true);
     expect(p.before).toContain('हात्तिवन, काठमाडौं निवासी');
-    expect(p.before).toContain('गिरीका आयुष्मान सुपुत्र श्री निशव गिरीसँग सु-सम्पन्न हुने');
+    expect(p.before).toContain('हाम्रा आयुष्मान सुपुत्र श्री निशव गिरी (सुपुत्रः स्व. नरेश गिरी तथा श्रीमती ईश्वरी कुमारी गिरी) सँग सु-सम्पन्न हुने');
     expect(p.names).toEqual(['अंकिता खड्का', 'निशव गिरी']);
   });
   it('groom view is unchanged (groom first, original wording)', () => {

@@ -158,7 +158,7 @@ const SECTIONS: { key: TextKey; label: string; hint?: string; rows: number }[] =
   { key: 'title', label: '१. हार्दिक निमन्त्रणा शीर्षक', rows: 1 },
   { key: 'greeting', label: '२. पाहुनाको व्यक्तिगत अभिवादन', hint: 'शीर्षकको ठीक मुनि देखिन्छ। {guest} = पाहुनाको आफ्नै नाम/सम्बोधन।', rows: 1 },
   { key: 'groom', label: '३. वर पक्षको परिचय', hint: 'जस्तै: हाम्रा आयुष्मान सुपुत्र श्री {name} (सुपुत्रः {parents}) को', rows: 3 },
-  { key: 'bride', label: '४. वधू पक्षको परिचय', hint: 'जस्तै: {address} निवासी {parents} की आयुष्मती सुपुत्री सुश्री {name} का साथ', rows: 3 },
+  { key: 'bride', label: '४. वधू पक्षको परिचय', hint: 'जस्तै: {address} निवासी हाम्री आयुष्मती सुपुत्री सुश्री {name} (सुपुत्री: {parents}) सँग', rows: 3 },
   { key: 'mainBefore', label: '५क. मुख्य निमन्त्रणा अनुच्छेद (शुभ-विवाह भन्दा माथि)', rows: 2 },
   { key: 'wedding', label: '६. शुभ-विवाह शीर्षक', rows: 1 },
   { key: 'mainAfter', label: '५ख. मुख्य निमन्त्रणा अनुच्छेद (शुभ-विवाह भन्दा तल)', hint: 'निमन्त्रणा सन्देश (पारिवारिक विवरणमा) भन्दा यही पाठ प्राथमिक हुन्छ।', rows: 4 },
