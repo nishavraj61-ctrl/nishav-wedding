@@ -60,17 +60,18 @@ export const DEFAULT_BLESSING = `${DEFAULT_BEFORE} शुभ-विवाह ${D
 type FamilyInput = Pick<TraditionalInvitation, 'groom' | 'bride' | 'invitationMessage'> & { texts?: TraditionalInvitation['texts'] };
 
 /** The same sentence split around the big "शुभ विवाह" of the card: text above it, text below it. */
-export function familyParts(t: FamilyInput): { before: string; after: string; names: string[] } {
+export function familyParts(t: FamilyInput, side: 'groom' | 'bride' | null = null): { before: string; after: string; names: string[] } {
   const g = groomPart(t.groom, t.texts);
   const b = bridePart(t.bride, t.texts);
   const custom = clean(t.invitationMessage).replace(/^का साथ\s*/, '');
   const mb = effective(t.texts, 'ne', 'mainBefore');
   // old behaviour kept: a custom invitation message replaces the default "सु-सम्पन्न हुने" unless the admin edited it
   const mainBefore = typeof t.texts?.ne.values.mainBefore === 'string' ? mb : custom ? '' : mb;
-  const before = clean([g, b, g || b ? mainBefore : ''].filter(Boolean).join(' '));
+  const first = side === 'bride' ? [b, g] : [g, b]; // the bride's family introduces itself first on the bride side
+  const before = clean([...first, g || b ? mainBefore : ''].filter(Boolean).join(' '));
   const ma = t.texts?.ne.values.mainAfter;
   const after = typeof ma === 'string' ? clean(ma) : custom || DEFAULT_AFTER;
-  return { before, after, names: [clean(t.groom.name), clean(t.bride.name)].filter(Boolean) };
+  return { before, after, names: (side === 'bride' ? [clean(t.bride.name), clean(t.groom.name)] : [clean(t.groom.name), clean(t.bride.name)]).filter(Boolean) };
 }
 
 /** The full dynamic family-introduction sentence. Missing parts disappear cleanly. */
@@ -155,14 +156,15 @@ function enParents(s: FamilySide): string {
 }
 
 /** English sentence around the big "Shubha Vivaha". Names/addresses stay exactly as the admin typed them. */
-export function familyPartsEn(t: FamilyInput): { before: string; after: string; names: string[] } {
+export function familyPartsEn(t: FamilyInput, side: 'groom' | 'bride' | null = null): { before: string; after: string; names: string[] } {
   const vars = (s: FamilySide) => ({ name: clean(s.name), parents: enParents(s), address: clean(s.address), extra: clean(s.extra) });
   const g = fillTemplate(effective(t.texts, 'en', 'groom'), vars(t.groom));
   const b = fillTemplate(effective(t.texts, 'en', 'bride'), vars(t.bride));
   const cap1 = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-  const before = cap1(clean([g, b, g || b ? effective(t.texts, 'en', 'mainBefore') : ''].filter(Boolean).join(' ')));
+  const first = side === 'bride' ? [b, g] : [g, b];
+  const before = cap1(clean([...first, g || b ? effective(t.texts, 'en', 'mainBefore') : ''].filter(Boolean).join(' ')));
   const after = clean(effective(t.texts, 'en', 'mainAfter'));
-  return { before, after, names: [clean(t.groom.name), clean(t.bride.name)].filter(Boolean) };
+  return { before, after, names: (side === 'bride' ? [clean(t.bride.name), clean(t.groom.name)] : [clean(t.groom.name), clean(t.bride.name)]).filter(Boolean) };
 }
 
 export type { TextLang };

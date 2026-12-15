@@ -21,7 +21,7 @@ import MemoriesTeaser from '../components/public/MemoriesTeaser';
 import CardDownload from '../components/public/CardDownload';
 import { preview } from '../lib/preview';
 import type { InvitationDoc } from '../types/guest';
-import { resolveSideTexts } from '../lib/cardText';
+import { resolveBrideTexts } from '../lib/cardText';
 import { asSide, visibleEvents, type Side } from '../lib/side';
 import { useFamilyList } from '../hooks/useFamilyList';
 import TraditionalCard from '../components/public/trad/TraditionalCard';
@@ -48,7 +48,7 @@ export default function InvitationPage({ guest, token, familySide }: { guest?: I
     const countdownEventId = events.some((e) => e.id === fullData.countdownEventId) ? fullData.countdownEventId : (events[0]?.id ?? '');
     // the bride's guests read the card with the bride side's own wording laid over the shared wording
     const ti = fullData.traditionalInvitation;
-    const traditionalInvitation = side === 'bride' ? { ...ti, texts: resolveSideTexts(ti.texts, ti.brideTexts) } : ti;
+    const traditionalInvitation = side === 'bride' ? { ...ti, texts: resolveBrideTexts(ti.texts, ti.brideTexts) } : ti;
     return { ...fullData, events, countdownEventId, traditionalInvitation };
   }, [fullData, side]);
   const { list: familyList } = useFamilyList(side);

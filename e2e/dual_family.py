@@ -45,11 +45,11 @@ with sync_playwright() as p:
     txt={}
     for sd in ['groom','bride']:
         pg.goto(B+f'/family/{sd}'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000); pg.wait_for_timeout(400)
-        txt[sd]=pg.inner_text('[data-testid=card-bottom]'); txt[sd+'_all']=pg.inner_text('[data-testid=traditional-card]')
+        txt[sd]=pg.inner_text('[data-testid=card-bottom]'); txt[sd+'_all']=pg.evaluate("()=>{const c=document.querySelector('[data-testid=traditional-card]').cloneNode(true);['card-before','card-hearts','card-bottom'].forEach(t=>c.querySelectorAll('[data-testid='+t+']').forEach(e=>e.remove()));return c.innerText||c.textContent}")
     ok('groom link shows ONLY groom names','ग्रूम काका' in txt['groom'] and 'ब्राइड मामा' not in txt['groom'],txt['groom'])
     ok('bride link shows ONLY bride names','ब्राइड मामा' in txt['bride'] and 'ग्रूम काका' not in txt['bride'],txt['bride'])
     strip=lambda t,n:t.replace(n,'')
-    ok('rest of the card is identical on both links (design + shared info)',txt['groom_all'].replace(txt['groom'],'')==txt['bride_all'].replace(txt['bride'],''))
+    ok('rest of the card is identical on both links (design + shared info; only family wording, hearts and lists differ)',txt['groom_all']==txt['bride_all'])
     for tok in ['GroomGuestAAAAAAA','BrideGuestAAAAAAA','OldGuestAAAAAAAAA']:
         pg.goto(B+f'/invite/{tok}'); pg.wait_for_selector('[data-testid=traditional-card]',timeout=15000); pg.wait_for_timeout(300)
         t=pg.inner_text('[data-testid=card-bottom]')
