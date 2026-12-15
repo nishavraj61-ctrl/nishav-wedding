@@ -38,9 +38,9 @@ with sync_playwright() as p:
         top=pg.evaluate("()=>{const c=document.querySelector('[data-testid=traditional-card]');const f=c.querySelector('[data-testid=card-om]').closest('div[class*=relative]');return [...c.querySelectorAll('[data-testid=card-guest]')].length}")
         ok(f'{name}: guest name exists exactly once',top==1,top)
         # English
-        pg.click('button:has-text("English")'); pg.wait_for_timeout(400)
+        pg.evaluate("l=>localStorage.setItem('wedding_lang_v1',l)",'en'); pg.reload(); pg.wait_for_timeout(1500)
         ok(f'{name}: English guest name',pg.inner_text('[data-testid=card-guest]').strip()=='Mrs. Sita Thapa',pg.inner_text('[data-testid=card-guest]'))
-        pg.click('button:has-text("नेपाली")'); pg.wait_for_timeout(300)
+        pg.evaluate("l=>localStorage.setItem('wedding_lang_v1',l)",'ne'); pg.reload(); pg.wait_for_timeout(1500)
         # long guest name
         pg.goto(B+'/invite/'+GS[2]['token']); card_ready(pg)
         gb=pg.locator('[data-testid=card-guest]').bounding_box(); cb=pg.locator('[data-testid=traditional-card]').bounding_box()
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     ok('public card: edited heading/wedding/new block','शुभ निमन्त्रणा' in t and 'शुभ-विवाह उत्सव' in t and 'कृपया समयमै पाल्नुहोला।' in t and pg.inner_text('[data-testid=card-title]').strip()=='शुभ निमन्त्रणा',t)
     ok('public card: guest name kept & still under heading','श्रीमान् रामबहादुर खड्काज्यू' in t)
     ok('public card: deleted sentence gone, names still dynamic','सु-सम्पन्न हुने' not in t and 'निशब गिरी' in t and 'अंकिता खड्का' in t)
-    pg.click('button:has-text("English")'); pg.wait_for_timeout(400)
+    pg.evaluate("l=>localStorage.setItem('wedding_lang_v1',l)",'en'); pg.reload(); pg.wait_for_timeout(1500)
     ok('public English card uses English edit','Warm Invitation' in pg.inner_text('[data-testid=card-title]'))
     ok('no page errors (admin)',not errs,errs)
     ctx.close()

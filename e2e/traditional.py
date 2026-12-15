@@ -58,10 +58,10 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_selector('[data-testid=traditional-card]',timeout=10000)
     ok('no replay after reload (same session)',pg.locator('[data-testid=traditional-card]').get_attribute('data-stage')=='done')
     # --- language switch
-    pg.click('button:has-text("English")'); pg.wait_for_timeout(500)
+    pg.evaluate("l=>localStorage.setItem('wedding_lang_v1',l)",'en'); pg.reload(); pg.wait_for_timeout(1500)
     ok('English: title + sentence',pg.inner_text('[data-testid=card-title]')=='Heartfelt Invitation' and 'Our dear son' in pg.inner_text('[data-testid=card-before]'))
     ok('English: bottom headings','Eagerly awaiting' in pg.inner_text('[data-testid=card-darshan]'))
-    pg.click('button:has-text("नेपाली")'); pg.wait_for_timeout(400)
+    pg.evaluate("l=>localStorage.setItem('wedding_lang_v1',l)",'ne'); pg.reload(); pg.wait_for_timeout(1500)
     ok('Nepali again',pg.inner_text('[data-testid=card-title]')=='हार्दिक निमन्त्रणा')
     ok('no page errors',not errs,errs)
     # --- no horizontal scroll on several sizes

@@ -12,7 +12,6 @@ import Couple from '../components/public/Couple';
 import Details from '../components/public/Details';
 import Footer from '../components/public/Footer';
 import Hero from '../components/public/Hero';
-import LangSwitcher from '../components/public/LangSwitcher';
 import MusicPlayer from '../components/public/MusicPlayer';
 import Gallery from '../components/public/Gallery';
 import { useMedia } from '../hooks/useMedia';
@@ -112,7 +111,6 @@ export default function InvitationPage({ guest, token, familySide }: { guest?: I
 
   return (
     <div style={style}>
-      <LangSwitcher />
       <MusicPlayer music={media.music} />
       {!opened && <Opening data={data} onStart={handleStart} onOpen={handleOpen} />}
       {petals && (

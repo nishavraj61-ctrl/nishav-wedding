@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Play, Presentation } from 'lucide-react';
-import LangSwitcher from '../components/public/LangSwitcher';
 import { GoldDivider } from '../components/public/Ornaments';
 import NepaliCouple from '../components/public/couple/NepaliCouple';
 import MemoryUpload from '../components/public/memories/MemoryUpload';
@@ -67,7 +66,6 @@ export default function MemoriesPage() {
 
   return (
     <div style={style} className="font-body min-h-screen bg-maroon-royal text-ivory-50">
-      <LangSwitcher />
       <header className="px-6 pb-8 pt-[max(4.5rem,env(safe-area-inset-top))] text-center">
         <NepaliCouple scene="smile" className="mx-auto w-60" groomName={nm(data.groomNe, data.groomEn)} brideName={nm(data.brideNe, data.brideEn)} />
         <h1 className="text-gold-gradient foil-shine font-heading mt-2 text-4xl sm:text-5xl" data-testid="memories-title">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Music, Pause, Play, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { Music, VolumeX } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 import { preview } from '../../lib/preview';
 import type { InvitationMedia } from '../../types/media';
@@ -49,7 +49,6 @@ export default function MusicPlayer({ music }: { music: InvitationMedia['music']
   const audio = useRef<HTMLAudioElement>(null);
   const [pref, setPref] = useState<Pref>(readPref);
   const [playing, setPlaying] = useState(false);
-  const [open, setOpen] = useState(false);
   const [native] = useState(volumeWorks); // false on iPhone/iPad Safari: audio.volume is read-only there
   const wantPlay = useRef(false); // we asked for sound (used to resume after the tab was hidden)
   const fade = useRef<number>(0);
@@ -57,7 +56,7 @@ export default function MusicPlayer({ music }: { music: InvitationMedia['music']
 
   // The level this app plays at (a share of the device's own volume): the guest's slider if they moved it this visit,
   // otherwise the administrator's setting - always the CURRENT one (it can arrive after the page first renders).
-  const vol = pref.vol ?? music.volume;
+  const vol = music.volume;
   const volRef = useRef(vol);
   volRef.current = vol;
 
@@ -79,15 +78,6 @@ export default function MusicPlayer({ music }: { music: InvitationMedia['music']
     }
     root.current?.setAttribute('data-gain', v.toFixed(2));
   }, [native]);
-
-  const setVolume = useCallback((v: number) => {
-    setPref((p) => {
-      const n = { ...p, vol: v };
-      writePref(n);
-      return n;
-    });
-    applyNow(v);
-  }, [applyNow]);
 
   // The administrator changed the volume while a guest is listening (or it finished loading): apply it, unless the guest chose their own.
   useEffect(() => {
@@ -222,16 +212,6 @@ export default function MusicPlayer({ music }: { music: InvitationMedia['music']
     [],
   );
 
-  // the small panel closes when the guest taps anywhere else (the tap still reaches what they touched)
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', away, true);
-    return () => document.removeEventListener('pointerdown', away, true);
-  }, [open]);
-
   if (!track) return null;
 
   const toggleOnOff = () => {
@@ -242,16 +222,17 @@ export default function MusicPlayer({ music }: { music: InvitationMedia['music']
     if (off) stop();
     else start();
   };
-  const playPause = () => (playing ? stop() : start());
 
   const mode = native ? 'native' : blobUrl && !gainFailed ? 'gain' : 'device';
-  const canVol = mode !== 'device';
-  const icon = 'h-4 w-4';
-  // the touch area stays about 44 px tall even though the widget looks small
-  const hit = "relative before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']";
 
   return (
-    <div ref={root} className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1.5 z-[60] flex flex-col items-start gap-1.5" data-testid="music" data-volume-mode={mode} data-level={vol.toFixed(2)}>
+    <div
+      ref={root}
+      className="fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[60]"
+      data-testid="music"
+      data-volume-mode={mode}
+      data-level={vol.toFixed(2)}
+    >
       <audio
         ref={audio}
         src={blobUrl || track.url}
@@ -265,50 +246,31 @@ export default function MusicPlayer({ music }: { music: InvitationMedia['music']
           setPlaying(false);
         }}
       />
-      {open && (
-        <div className="sheet-panel flex w-52 max-w-[calc(100vw-0.75rem)] items-center gap-2 rounded-full border border-gold-500/60 bg-maroon-950/95 py-1 pl-1 pr-2 text-gold-300 shadow-xl backdrop-blur" role="group" aria-label={`${t('संगीत', 'Music')}: ${track.title}`}>
-          <button type="button" onClick={playPause} disabled={!!pref.off} className={`${hit} flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold-400 text-maroon-950 disabled:opacity-40`} aria-label={playing ? t('रोक्नुहोस्', 'Pause') : t('बजाउनुहोस्', 'Play')} data-testid="music-playpause">
-            {playing ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
-          </button>
-          {canVol ? (
-            <label className="flex min-w-0 flex-1 items-center gap-1.5">
-              {vol === 0 ? <VolumeX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-              <input type="range" min={0} max={1} step={0.05} value={vol} onChange={(e) => setVolume(Number(e.target.value))} className="h-7 min-w-0 flex-1 accent-[#d9b65c]" aria-label={t('आवाज', 'Volume')} data-testid="music-volume" />
-            </label>
-          ) : (
-            <p className="flex-1 text-[10px] leading-tight text-gold-300/80">{t('आवाज फोनको बटनले मिलाउनुहोस्।', 'Use your phone’s volume buttons.')}</p>
-          )}
-        </div>
-      )}
-      <div className="flex items-center rounded-full border border-gold-500/60 bg-maroon-900/85 p-0.5 shadow-md backdrop-blur">
-        <button
-          type="button"
-          onClick={toggleOnOff}
-          aria-pressed={!pref.off}
-          aria-label={pref.off ? t('संगीत खोल्नुहोस् (ON)', 'Turn music ON') : t('संगीत बन्द गर्नुहोस् (OFF)', 'Turn music OFF')}
-          className={`${hit} flex h-7 items-center gap-1 rounded-full px-1.5 text-[11px] font-semibold leading-none tracking-wide ${pref.off ? 'text-gold-300' : 'bg-gold-400 text-maroon-950'}`}
-          data-testid="music-toggle"
-        >
-          {/* the playing bars take the icon's place so the widget never changes width */}
-          {pref.off ? (
-            <VolumeX className={icon} aria-hidden="true" />
-          ) : playing ? (
-            <span className="flex h-4 w-4 items-center justify-center" aria-hidden="true">
-              <span className="eq eq-sm">
-                <i />
-                <i />
-                <i />
-              </span>
+      {/* one small ON/OFF pill (the touch area stays about 44 px tall) */}
+      <button
+        type="button"
+        onClick={toggleOnOff}
+        aria-pressed={!pref.off}
+        aria-label={pref.off ? t('संगीत खोल्नुहोस् (ON)', 'Turn music ON') : t('संगीत बन्द गर्नुहोस् (OFF)', 'Turn music OFF')}
+        className={`relative flex h-7 items-center gap-1 rounded-full border border-gold-500/60 px-2.5 text-[11px] font-semibold leading-none tracking-wide shadow-md backdrop-blur before:absolute before:-inset-2 before:content-[''] ${pref.off ? 'bg-maroon-900/85 text-gold-300' : 'bg-gold-400 text-maroon-950'}`}
+        data-testid="music-toggle"
+      >
+        {/* the playing bars take the icon's place so the pill never changes width */}
+        {pref.off ? (
+          <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+        ) : playing ? (
+          <span className="flex h-3.5 w-3.5 items-center justify-center" aria-hidden="true">
+            <span className="eq eq-sm">
+              <i />
+              <i />
+              <i />
             </span>
-          ) : (
-            <Music className={icon} aria-hidden="true" />
-          )}
-          <span>{pref.off ? 'OFF' : 'ON'}</span>
-        </button>
-        <button type="button" onClick={() => setOpen((o) => !o)} className={`${hit} flex h-7 w-7 items-center justify-center rounded-full text-gold-300 hover:bg-white/10`} aria-label={t('संगीत नियन्त्रण', 'Music controls')} aria-expanded={open}>
-          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </div>
+          </span>
+        ) : (
+          <Music className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
+        <span>{pref.off ? 'OFF' : 'ON'}</span>
+      </button>
     </div>
   );
 }

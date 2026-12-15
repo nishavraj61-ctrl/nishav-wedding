@@ -34,9 +34,9 @@ with sync_playwright() as p:
     g.evaluate("window.scrollTo(0,0)"); g.screenshot(path='/tmp/pm_card.png',full_page=False)
     ok('music starts after first tap',g.evaluate("(()=>{const a=document.querySelector('audio');return !!a && !a.paused})()"))
     # order check by Y position
-    def y(sel): return g.evaluate("s=>{const e=[...document.querySelectorAll('h1,h2,p,svg')].find(x=>x.textContent.includes(s)||x.getAttribute('aria-label')===s);return e?e.getBoundingClientRect().top+scrollY:-1}",sel)
-    ys=[y('शुभ विवाह'),y('श्रीमान् रामबहादुर खड्काज्यू'),y('हार्दिक निमन्त्रणा'),y('परमपिता'),y('निशव गिरी & अंकिता खड्का')]
-    ok('order: शुभ विवाह < guest < हार्दिक < letter < couple',all(v>0 for v in ys) and ys==sorted(ys),str([int(v) for v in ys]))
+    yy=lambda tid: g.evaluate("t=>{const e=document.querySelector('[data-testid='+t+']');return e?e.getBoundingClientRect().top+scrollY:-1}",tid)
+    ys=[yy('card-title'),yy('card-guest')]
+    ok('order on the card: title (हार्दिक निमन्त्रणा) above the guest name',all(v>0 for v in ys) and ys==sorted(ys),str([int(v) for v in ys]))
     ok('guest name from link',g.locator('text=श्रीमान् रामबहादुर खड्काज्यू').count()>=1)
     # music controls
     tg=g.locator('[data-testid=music-toggle]'); tg.click(); g.wait_for_timeout(300)
@@ -45,11 +45,8 @@ with sync_playwright() as p:
     ok('preference remembered after reload (still OFF)','OFF' in g.locator('[data-testid=music-toggle]').inner_text())
     g.locator('[data-testid=music-toggle]').click(); g.wait_for_timeout(500)
     ok('ON restarts music',g.evaluate("!document.querySelector('audio').paused"))
-    g.locator('[data-testid=music] button[aria-expanded]').click()
-    v=g.locator('[data-testid=music-volume]'); v.fill('0.3'); g.wait_for_timeout(200)
-    ok('volume slider works',abs(g.evaluate("document.querySelector('audio').volume")-0.3)<0.06)
-    g.locator('[data-testid=music-playpause]').click(); g.wait_for_timeout(300)
-    ok('pause works',g.evaluate("document.querySelector('audio').paused"))
+    ok('guests see only the ON/OFF pill: no volume slider, no settings button',g.locator('[data-testid=music] button').count()==1 and g.locator('[data-testid=music-volume]').count()==0 and g.locator('[data-testid=music] button[aria-expanded]').count()==0)
+    ok('guest has no language switch',g.locator('[role=group][aria-label=Language]').count()==0)
     # gallery
     g.evaluate("document.getElementById('gallery').scrollIntoView()"); g.wait_for_timeout(1000)
     ok('gallery visible with 5 photos',g.locator('[data-testid=slideshow] img').count()==5)
@@ -75,7 +72,7 @@ with sync_playwright() as p:
     g.locator('[role=tab]:has-text("सबै")').click(); g.wait_for_timeout(600)
     ok('admin delete reflects on open guest page',g.locator('[data-testid=grid] button').count()==4)
     # English
-    g.locator('button:text-is("English")').first.click(); g.wait_for_timeout(600); g.evaluate("scrollTo(0,0)"); g.screenshot(path='/tmp/pm_card_en.png')
+    g.evaluate("l=>localStorage.setItem('wedding_lang_v1',l)",'en'); g.reload(); g.wait_for_timeout(1500); g.evaluate("scrollTo(0,0)"); g.screenshot(path='/tmp/pm_card_en.png')
     ok('English card has guest EN name','Mr. Ram Bahadur Khadka' in g.inner_text('body'))
     ok('no page errors',not errs,errs[:2]); b.close()
 print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)

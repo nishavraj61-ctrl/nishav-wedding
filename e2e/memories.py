@@ -113,7 +113,8 @@ with sync_playwright() as p:
     pg.locator('[data-testid=delete-memory]').first.click(); pg.wait_for_timeout(600)
     pub.goto(B+'/memories'); pub.wait_for_timeout(1000); ok('admin delete removes it from the public album',pub.locator('[data-testid=memories-grid] button').count()==6)
     # ---- Nepali
-    pub.click('button:has-text("नेपाली")'); pub.wait_for_timeout(500)
+    pub.goto(B+'/memories'); pub.evaluate("localStorage.removeItem('wedding_lang_v1')"); pub.evaluate("l=>localStorage.setItem('wedding_lang_v1',l)",'ne')
+    pub.close(); pub=ctx.new_page(); pub.add_init_script("try{localStorage.setItem('wedding_lang_v1','ne');}catch(e){}"); pub.goto(B+'/memories'); pub.wait_for_timeout(1500)
     ok('Nepali title','सम्झना' in pub.inner_text('[data-testid=memories-title]'))
     pub.screenshot(path=f'{OUT}/public_ne.png')
     ok('no page errors',not errs,errs)

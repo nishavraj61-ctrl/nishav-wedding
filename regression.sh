@@ -9,6 +9,7 @@ run() { "$@" || { echo "!! FAILED: $*"; FAIL=1; }; }
 step "Type check + unit tests (invite)";  ( cd wedding-invite  && run npx tsc -b && run npx vitest run ) || FAIL=1
 step "Type check + unit tests (tracker)"; ( cd wedding-tracker && run npx tsc -b && run npx vitest run ) || FAIL=1
 step "Build both apps (combined site)";  run ./build-all.sh
+step "Build invite alone (its own dist, used by the premium/three_guests e2e on :4190)"; ( cd wedding-invite && run npx vite build >/tmp/invite_dist.log 2>&1 ) || FAIL=1
 
 step "End-to-end (demo mode)"
 node serve.mjs >/tmp/serve.log 2>&1 & S1=$!
