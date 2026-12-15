@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ImagePlus, Loader2, Music, Pause, Play, Trash2, Upload, X } from 'lucide-react';
 import { backendReady } from '../../lib/backend';
@@ -6,6 +6,10 @@ import { friendlyError } from '../../lib/store';
 import { deleteStoredFiles, mediaError, saveMedia, subscribeMedia, uploadGalleryPhoto, uploadMusic } from '../../lib/media';
 import { EMPTY_MEDIA, GALLERY_CATEGORIES, type GalleryCategory, type GalleryItem, type InvitationMedia } from '../../types/media';
 import { btnGhost, btnPrimary, btnSmall, inputCls, Toast, type ToastState } from './ui';
+import type { MusicTrack } from '../../types/media';
+
+// loaded only when the admin opens the Audio Studio (keeps the page and the MP3 encoder light)
+const AudioStudio = lazy(() => import('./AudioStudio'));
 
 const key = (m: InvitationMedia) => JSON.stringify(m);
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
@@ -32,6 +36,7 @@ export default function MediaManager({ email }: { email: string }) {
   const [busy, setBusy] = useState('');
   const [newCat, setNewCat] = useState<GalleryCategory>('together');
   const [previewId, setPreviewId] = useState('');
+  const [studio, setStudio] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const musicInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -139,6 +144,23 @@ export default function MediaManager({ email }: { email: string }) {
     setMusic({ tracks, selectedId: music.selectedId === id ? '' : music.selectedId });
   };
 
+  /**
+   * Audio Studio result: saved on top of the SAVED music settings (unsaved edits on this page are not swept in).
+   * The new track becomes the playing one only after it is uploaded AND saved; if saving fails the uploaded file is removed
+   * and the music that was playing stays exactly as it was.
+   */
+  const publishStudio = async (track: MusicTrack) => {
+    const base = savedRef.current ?? EMPTY_MEDIA;
+    const next: InvitationMedia = { ...base, music: { ...base.music, enabled: true, tracks: [...base.music.tracks, track], selectedId: track.id } };
+    try {
+      await saveMedia(next);
+    } catch (err) {
+      void deleteStoredFiles([track.url]);
+      throw err;
+    }
+    setDraft((d) => (d ? { ...d, music: { ...d.music, enabled: true, tracks: [...d.music.tracks.filter((x) => x.id !== track.id), track], selectedId: track.id } } : d));
+  };
+
   const save = async () => {
     if (!draft || saving) return;
     setSaving(true);
@@ -208,6 +230,19 @@ export default function MediaManager({ email }: { email: string }) {
             <input type="range" min={0} max={1} step={0.05} value={music.volume} onChange={(e) => setMusic({ volume: Number(e.target.value) })} className="h-10 w-full accent-[#7f1626]" aria-label="Starting volume" />
             <p className="text-xs text-maroon-900/55">iPhone मा आवाज फोनकै बटनले मात्र मिल्छ।</p>
           </div>
+
+          {studio ? (
+            <div className="mt-3">
+              <Suspense fallback={<p className="flex items-center gap-2 text-sm text-maroon-900/70"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Audio Studio खुल्दैछ...</p>}>
+                <AudioStudio onPublish={publishStudio} onClose={() => setStudio(false)} say={say} />
+              </Suspense>
+            </div>
+          ) : (
+            <button type="button" className={`${btnPrimary} mt-3 w-full`} onClick={() => setStudio(true)} data-testid="open-studio">
+              <Music className="h-5 w-5" aria-hidden="true" />
+              Audio Studio (धेरै गीत काटेर जोड्नुहोस्)
+            </button>
+          )}
 
           <input ref={musicInput} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav" multiple className="sr-only" onChange={(e) => void addMusic(e.target.files)} data-testid="music-input" />
           <button type="button" className={`${btnGhost} mt-3 w-full`} disabled={busy !== ''} onClick={() => musicInput.current?.click()}>
