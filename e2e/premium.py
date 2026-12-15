@@ -35,7 +35,9 @@ with sync_playwright() as p:
     ok('music starts after first tap',g.evaluate("(()=>{const a=document.querySelector('audio');return !!a && !a.paused})()"))
     # order check by Y position
     yy=lambda tid: g.evaluate("t=>{const e=document.querySelector('[data-testid='+t+']');return e?e.getBoundingClientRect().top+scrollY:-1}",tid)
-    ok('the red wording card is not on the guest page (removed by request)',g.locator('[data-testid=traditional-card]').count()==0)
+    ys=[yy('card-title'),yy('card-guest')]
+    ok('order on the card: title (हार्दिक निमन्त्रणा) above the guest name',all(v>0 for v in ys) and ys==sorted(ys),str([int(v) for v in ys]))
+    ok('guest name from link',g.locator('text=श्रीमान् रामबहादुर खड्काज्यू').count()>=1)
     # music controls
     tg=g.locator('[data-testid=music-toggle]'); tg.click(); g.wait_for_timeout(300)
     ok('OFF stops music',g.evaluate("document.querySelector('audio').paused") and 'OFF' in tg.inner_text())
@@ -74,6 +76,6 @@ with sync_playwright() as p:
     ok('admin delete reflects on open guest page',g.locator('[data-testid=grid] button').count()==4)
     # English
     g.evaluate("l=>localStorage.setItem('wedding_lang_v1',l)",'en'); g.reload(); g.wait_for_timeout(1500); g.evaluate("scrollTo(0,0)"); g.screenshot(path='/tmp/pm_card_en.png')
-    ok('English page still has no red card',g.locator('[data-testid=traditional-card]').count()==0)
+    ok('English card has guest EN name','Mr. Ram Bahadur Khadka' in g.inner_text('body'))
     ok('no page errors',not errs,errs[:2]); b.close()
 print(f'{sum(res)}/{len(res)} passed'); sys.exit(0 if all(res) else 1)

@@ -62,7 +62,7 @@ with sync_playwright() as p:
             pg3.goto(f'http://localhost:4173/invite/{tk}'); pg3.wait_for_timeout(1500)
             txt = pg3.inner_text('body'); want = NEWV_NE if lang == 'ne' else NEWV_EN
             ok(f'{en} [{lang}] shows new venue', want in txt)
-            ok(f'{en} [{lang}] page has no red wording card (removed by request)', pg3.locator('[data-testid=traditional-card]').count() == 0)
+            ok(f'{en} [{lang}] shows own name', (sal[en] if lang == 'ne' else en) in txt or en in txt or sal[en] in txt)
             pg3.close()
     after = json.loads(pg.evaluate("localStorage.getItem('wedding_demo_guests_v1')"))
     ok('tokens unchanged', {g['nameEn']: g['token'] for g in after} == tokens)
